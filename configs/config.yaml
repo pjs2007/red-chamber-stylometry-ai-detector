@@ -1,0 +1,112 @@
+project:
+  name: "基于多尺度深度学习的古典文学文风断层盲测与 AI 仿写检测系统"
+  seed: 42
+
+paths:
+  raw_novel: "data/raw/hongloumeng.txt"
+  lexicon: "data/lexicons/character_aliases.json"
+  ood_dir: "data/ood"
+  ai_generated: "data/interim/ai_imitations_raw.jsonl"
+  novel_chunks: "data/interim/novel_chunks.jsonl"
+  processed_dir: "data/processed"
+  checkpoints_dir: "checkpoints"
+  outputs_dir: "outputs"
+  figures_dir: "outputs/figures"
+  metrics_dir: "outputs/metrics"
+  logs_dir: "outputs/logs"
+
+data:
+  min_chars: 350
+  max_chars: 500
+  target_chars: 430
+  label_names:
+    0: "前80回原著"
+    1: "后40回续书"
+    2: "当代AI仿写"
+  split:
+    # 方案 A：连续临界区（76-85回）+ 全域分层随机抽回
+    critical_chapters: [76, 77, 78, 79, 80, 81, 82, 83, 84, 85]
+    random_test_front_n: 8    # 从 1-75 回随机抽 8 回进入盲测集
+    random_test_back_n: 5     # 从 86-120 回随机抽 5 回进入盲测集
+    val_front_n: 10           # 从剩余前80回中抽 10 回作验证集
+    val_back_n: 5             # 从剩余后40回中抽 5 回作验证集
+  ablation:
+    mask_token: "某人"
+  augmentation:
+    # V3 仅对训练集后40回（类别1）启用 50% 句级滑窗增广，绝不触碰验证集与盲测集
+    train_back40_sliding_window: true
+    stride_ratio: 0.50
+  ai_generation:
+    target_total_samples: 1120
+    batch_size: 12
+    max_new_tokens: 640
+    temperature: 0.85
+    top_p: 0.92
+    generators:
+      - name: "GLM-4-9B-0414"
+        model_id: "zai-org/GLM-4-9B-0414"
+        ratio: 0.60
+        trust_remote_code: false
+      - name: "Yi-1.5-9B-Chat"
+        model_id: "01-ai/Yi-1.5-9B-Chat"
+        ratio: 0.40
+        trust_remote_code: false
+    prompt_modes:
+      continuation: 0.40
+      rewrite: 0.40
+      new_scene: 0.20
+
+models:
+  textcnn:
+    embed_dim: 300
+    num_filters: 256
+    kernel_sizes: [2, 3, 4, 5]
+    dropout: 0.45
+    max_len: 512
+    batch_size: 32
+    lr: 0.001
+    epochs: 20
+    patience: 4
+    # 用于报告第3部分的超参数对比实验
+    hparam_variants:
+      - name: "TextCNN-SmallKernel(2,3)"
+        kernel_sizes: [2, 3]
+        num_filters: 192
+      - name: "TextCNN-Default(2,3,4,5)"
+        kernel_sizes: [2, 3, 4, 5]
+        num_filters: 256
+      - name: "TextCNN-WideKernel(3,5,7)"
+        kernel_sizes: [3, 5, 7]
+        num_filters: 256
+  macbert:
+    model_id: "hfl/chinese-macbert-large"
+    max_len: 512
+    batch_size: 16
+    grad_accum: 1
+    lr: 0.000012
+    weight_decay: 0.02
+    warmup_ratio: 0.1
+    label_smoothing: 0.05
+    dropout: 0.2
+    epochs: 5
+  qwen_lora:
+    model_id: "Qwen/Qwen2.5-7B-Instruct"
+    fallback_model_id: "Qwen/Qwen2.5-3B-Instruct"
+    max_len: 512
+    batch_size: 8
+    grad_accum: 2
+    lr: 0.00006
+    weight_decay: 0.02
+    warmup_ratio: 0.08
+    label_smoothing: 0.05
+    epochs: 4
+    lora_r: 32
+    lora_alpha: 64
+    lora_dropout: 0.05
+    target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+serving:
+  host: "0.0.0.0"
+  port: 8000
+  default_mode: "auto"   # auto | a100_live | local_hybrid | demo_replay
+  scan_step_delay_s: 0.15

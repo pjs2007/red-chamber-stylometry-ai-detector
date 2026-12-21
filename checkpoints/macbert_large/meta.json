@@ -1,0 +1,44 @@
+{
+  "model_key": "macbert_large",
+  "display_name": "MacBERT-Large (325M)",
+  "arch": "dual_pool_v3",
+  "base_model": "hfl/chinese-macbert-large",
+  "hidden_size": 1024,
+  "dropout": 0.2,
+  "max_len": 512,
+  "param_count": 325532675,
+  "train_seconds": 166.85,
+  "best_val_macro_f1": 0.956,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.7127,
+      "val_acc": 0.8487,
+      "val_macro_f1": 0.8455
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.2933,
+      "val_acc": 0.9407,
+      "val_macro_f1": 0.9387
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.2033,
+      "val_acc": 0.911,
+      "val_macro_f1": 0.9088
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.1834,
+      "val_acc": 0.9585,
+      "val_macro_f1": 0.956
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.1798,
+      "val_acc": 0.9496,
+      "val_macro_f1": 0.9469
+    }
+  ]
+}

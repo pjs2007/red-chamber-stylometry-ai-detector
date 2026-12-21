@@ -1,0 +1,18 @@
+{
+  "model_key": "textcnn",
+  "display_name": "TextCNN (~3M)",
+  "vocab_size": 4301,
+  "embed_dim": 300,
+  "num_filters": 256,
+  "kernel_sizes": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "dropout": 0.45,
+  "max_len": 512,
+  "param_count": 2369599,
+  "train_seconds": 11.52,
+  "best_val_macro_f1": 0.9635
+}

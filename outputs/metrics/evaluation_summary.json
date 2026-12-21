@@ -1,0 +1,1209 @@
+{
+  "label_names": {
+    "0": "前80回原著",
+    "1": "后40回续书",
+    "2": "当代AI仿写"
+  },
+  "critical_chapters": [
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85
+  ],
+  "models": {
+    "textcnn": {
+      "display_name": "TextCNN (~3M)",
+      "param_count": 2369599,
+      "train_seconds": 11.52,
+      "avg_infer_ms": 0.204,
+      "test_all": {
+        "n": 508,
+        "accuracy": 0.9075,
+        "macro_precision": 0.9266,
+        "macro_recall": 0.8992,
+        "macro_f1": 0.9022,
+        "macro_auc": 0.9933,
+        "per_class": {
+          "0": {
+            "precision": 0.8,
+            "recall": 0.9832,
+            "f1": 0.8822,
+            "auc": 0.9882,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.991,
+            "recall": 0.7143,
+            "f1": 0.8302,
+            "auc": 0.9916,
+            "support": 154
+          },
+          "2": {
+            "precision": 0.9887,
+            "recall": 1.0,
+            "f1": 0.9943,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            176,
+            1,
+            2
+          ],
+          [
+            44,
+            110,
+            0
+          ],
+          [
+            0,
+            0,
+            175
+          ]
+        ]
+      },
+      "test_global_random": {
+        "n": 243,
+        "accuracy": 0.9383,
+        "macro_precision": 0.9507,
+        "macro_recall": 0.9279,
+        "macro_f1": 0.9347,
+        "macro_auc": 0.9938,
+        "per_class": {
+          "0": {
+            "precision": 0.8704,
+            "recall": 0.9895,
+            "f1": 0.9261,
+            "auc": 0.9902,
+            "support": 95
+          },
+          "1": {
+            "precision": 0.9818,
+            "recall": 0.7941,
+            "f1": 0.878,
+            "auc": 0.9913,
+            "support": 68
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 80
+          }
+        },
+        "confusion_matrix": [
+          [
+            94,
+            1,
+            0
+          ],
+          [
+            14,
+            54,
+            0
+          ],
+          [
+            0,
+            0,
+            80
+          ]
+        ]
+      },
+      "test_critical_zone_cls": {
+        "n": 265,
+        "accuracy": 0.8792,
+        "macro_precision": 0.9038,
+        "macro_recall": 0.8758,
+        "macro_f1": 0.8717,
+        "macro_auc": 0.9931,
+        "per_class": {
+          "0": {
+            "precision": 0.7321,
+            "recall": 0.9762,
+            "f1": 0.8367,
+            "auc": 0.9854,
+            "support": 84
+          },
+          "1": {
+            "precision": 1.0,
+            "recall": 0.6512,
+            "f1": 0.7887,
+            "auc": 0.994,
+            "support": 86
+          },
+          "2": {
+            "precision": 0.9794,
+            "recall": 1.0,
+            "f1": 0.9896,
+            "auc": 1.0,
+            "support": 95
+          }
+        },
+        "confusion_matrix": [
+          [
+            82,
+            0,
+            2
+          ],
+          [
+            30,
+            56,
+            0
+          ],
+          [
+            0,
+            0,
+            95
+          ]
+        ]
+      },
+      "test_masked": {
+        "n": 508,
+        "accuracy": 0.8858,
+        "macro_precision": 0.9135,
+        "macro_recall": 0.8754,
+        "macro_f1": 0.8775,
+        "macro_auc": 0.9905,
+        "per_class": {
+          "0": {
+            "precision": 0.7619,
+            "recall": 0.9832,
+            "f1": 0.8585,
+            "auc": 0.9834,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.99,
+            "recall": 0.6429,
+            "f1": 0.7795,
+            "auc": 0.9882,
+            "support": 154
+          },
+          "2": {
+            "precision": 0.9887,
+            "recall": 1.0,
+            "f1": 0.9943,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            176,
+            1,
+            2
+          ],
+          [
+            55,
+            99,
+            0
+          ],
+          [
+            0,
+            0,
+            175
+          ]
+        ]
+      },
+      "critical_zone": {
+        "per_chapter": {
+          "76": {
+            "n": 16,
+            "mean": 0.0121,
+            "std": 0.0098,
+            "se": 0.0024
+          },
+          "77": {
+            "n": 23,
+            "mean": 0.0491,
+            "std": 0.0549,
+            "se": 0.0114
+          },
+          "78": {
+            "n": 20,
+            "mean": 0.128,
+            "std": 0.1225,
+            "se": 0.0274
+          },
+          "79": {
+            "n": 10,
+            "mean": 0.0408,
+            "std": 0.054,
+            "se": 0.0171
+          },
+          "80": {
+            "n": 15,
+            "mean": 0.1067,
+            "std": 0.1094,
+            "se": 0.0283
+          },
+          "81": {
+            "n": 15,
+            "mean": 0.7003,
+            "std": 0.2811,
+            "se": 0.0726
+          },
+          "82": {
+            "n": 19,
+            "mean": 0.635,
+            "std": 0.2192,
+            "se": 0.0503
+          },
+          "83": {
+            "n": 18,
+            "mean": 0.6223,
+            "std": 0.224,
+            "se": 0.0528
+          },
+          "84": {
+            "n": 17,
+            "mean": 0.5993,
+            "std": 0.2106,
+            "se": 0.0511
+          },
+          "85": {
+            "n": 17,
+            "mean": 0.5881,
+            "std": 0.2734,
+            "se": 0.0663
+          }
+        },
+        "hypothesis_test": {
+          "front_chapters_mean": 0.0701,
+          "back_chapters_mean": 0.6274,
+          "delta_jump": 0.5573,
+          "mann_whitney_u": 7111.0,
+          "mann_whitney_p": 5.515371048317753e-28,
+          "welch_t": 20.1503,
+          "welch_p": 9.106726726410078e-39,
+          "cohen_d": 3.078,
+          "significant_001": true
+        }
+      },
+      "ood_detection": {
+        "n": 30,
+        "ai_hits": 28,
+        "ai_detection_rate": 0.9333,
+        "mean_ai_prob": 0.767
+      }
+    },
+    "macbert_large": {
+      "display_name": "MacBERT-Large (325M)",
+      "param_count": 325532675,
+      "train_seconds": 166.85,
+      "avg_infer_ms": 3.255,
+      "test_all": {
+        "n": 508,
+        "accuracy": 0.9567,
+        "macro_precision": 0.9579,
+        "macro_recall": 0.9542,
+        "macro_f1": 0.9555,
+        "macro_auc": 0.9937,
+        "per_class": {
+          "0": {
+            "precision": 0.9153,
+            "recall": 0.9665,
+            "f1": 0.9402,
+            "auc": 0.9921,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.9583,
+            "recall": 0.8961,
+            "f1": 0.9262,
+            "auc": 0.9891,
+            "support": 154
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            173,
+            6,
+            0
+          ],
+          [
+            16,
+            138,
+            0
+          ],
+          [
+            0,
+            0,
+            175
+          ]
+        ]
+      },
+      "test_global_random": {
+        "n": 243,
+        "accuracy": 0.9547,
+        "macro_precision": 0.9557,
+        "macro_recall": 0.9517,
+        "macro_f1": 0.9534,
+        "macro_auc": 0.9928,
+        "per_class": {
+          "0": {
+            "precision": 0.9286,
+            "recall": 0.9579,
+            "f1": 0.943,
+            "auc": 0.992,
+            "support": 95
+          },
+          "1": {
+            "precision": 0.9385,
+            "recall": 0.8971,
+            "f1": 0.9173,
+            "auc": 0.9865,
+            "support": 68
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 80
+          }
+        },
+        "confusion_matrix": [
+          [
+            91,
+            4,
+            0
+          ],
+          [
+            7,
+            61,
+            0
+          ],
+          [
+            0,
+            0,
+            80
+          ]
+        ]
+      },
+      "test_critical_zone_cls": {
+        "n": 265,
+        "accuracy": 0.9585,
+        "macro_precision": 0.9586,
+        "macro_recall": 0.9572,
+        "macro_f1": 0.9568,
+        "macro_auc": 0.9953,
+        "per_class": {
+          "0": {
+            "precision": 0.9011,
+            "recall": 0.9762,
+            "f1": 0.9371,
+            "auc": 0.9931,
+            "support": 84
+          },
+          "1": {
+            "precision": 0.9747,
+            "recall": 0.8953,
+            "f1": 0.9333,
+            "auc": 0.9927,
+            "support": 86
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 95
+          }
+        },
+        "confusion_matrix": [
+          [
+            82,
+            2,
+            0
+          ],
+          [
+            9,
+            77,
+            0
+          ],
+          [
+            0,
+            0,
+            95
+          ]
+        ]
+      },
+      "test_masked": {
+        "n": 508,
+        "accuracy": 0.935,
+        "macro_precision": 0.9411,
+        "macro_recall": 0.9301,
+        "macro_f1": 0.9325,
+        "macro_auc": 0.9905,
+        "per_class": {
+          "0": {
+            "precision": 0.8614,
+            "recall": 0.9721,
+            "f1": 0.9134,
+            "auc": 0.9889,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.9618,
+            "recall": 0.8182,
+            "f1": 0.8842,
+            "auc": 0.9826,
+            "support": 154
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            174,
+            5,
+            0
+          ],
+          [
+            28,
+            126,
+            0
+          ],
+          [
+            0,
+            0,
+            175
+          ]
+        ]
+      },
+      "critical_zone": {
+        "per_chapter": {
+          "76": {
+            "n": 16,
+            "mean": 0.012,
+            "std": 0.0071,
+            "se": 0.0018
+          },
+          "77": {
+            "n": 23,
+            "mean": 0.0486,
+            "std": 0.1745,
+            "se": 0.0364
+          },
+          "78": {
+            "n": 20,
+            "mean": 0.0279,
+            "std": 0.0383,
+            "se": 0.0086
+          },
+          "79": {
+            "n": 10,
+            "mean": 0.0564,
+            "std": 0.0963,
+            "se": 0.0305
+          },
+          "80": {
+            "n": 15,
+            "mean": 0.0744,
+            "std": 0.2038,
+            "se": 0.0526
+          },
+          "81": {
+            "n": 15,
+            "mean": 0.8448,
+            "std": 0.3173,
+            "se": 0.0819
+          },
+          "82": {
+            "n": 19,
+            "mean": 0.8992,
+            "std": 0.2072,
+            "se": 0.0475
+          },
+          "83": {
+            "n": 18,
+            "mean": 0.838,
+            "std": 0.3072,
+            "se": 0.0724
+          },
+          "84": {
+            "n": 17,
+            "mean": 0.8708,
+            "std": 0.2471,
+            "se": 0.0599
+          },
+          "85": {
+            "n": 17,
+            "mean": 0.8772,
+            "std": 0.2027,
+            "se": 0.0492
+          }
+        },
+        "hypothesis_test": {
+          "front_chapters_mean": 0.0422,
+          "back_chapters_mean": 0.8669,
+          "delta_jump": 0.8247,
+          "mann_whitney_u": 7126.0,
+          "mann_whitney_p": 3.2951746715080944e-28,
+          "welch_t": 26.7787,
+          "welch_p": 3.621927763483549e-54,
+          "cohen_d": 4.094,
+          "significant_001": true
+        }
+      },
+      "ood_detection": {
+        "n": 30,
+        "ai_hits": 30,
+        "ai_detection_rate": 1.0,
+        "mean_ai_prob": 0.9784
+      }
+    },
+    "qwen25_7b_lora": {
+      "display_name": "Qwen2.5-7B-LoRA (7.6B)",
+      "param_count": 7151380992,
+      "train_seconds": 1856.49,
+      "avg_infer_ms": 49.427,
+      "test_all": {
+        "n": 508,
+        "accuracy": 0.9508,
+        "macro_precision": 0.9502,
+        "macro_recall": 0.9492,
+        "macro_f1": 0.9496,
+        "macro_auc": 0.9934,
+        "per_class": {
+          "0": {
+            "precision": 0.9235,
+            "recall": 0.9441,
+            "f1": 0.9337,
+            "auc": 0.9902,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.9272,
+            "recall": 0.9091,
+            "f1": 0.918,
+            "auc": 0.9899,
+            "support": 154
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 0.9943,
+            "f1": 0.9971,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            169,
+            10,
+            0
+          ],
+          [
+            14,
+            140,
+            0
+          ],
+          [
+            0,
+            1,
+            174
+          ]
+        ]
+      },
+      "test_global_random": {
+        "n": 243,
+        "accuracy": 0.9753,
+        "macro_precision": 0.9762,
+        "macro_recall": 0.9734,
+        "macro_f1": 0.9747,
+        "macro_auc": 0.9993,
+        "per_class": {
+          "0": {
+            "precision": 0.9588,
+            "recall": 0.9789,
+            "f1": 0.9688,
+            "auc": 0.9991,
+            "support": 95
+          },
+          "1": {
+            "precision": 0.9697,
+            "recall": 0.9412,
+            "f1": 0.9552,
+            "auc": 0.9988,
+            "support": 68
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 80
+          }
+        },
+        "confusion_matrix": [
+          [
+            93,
+            2,
+            0
+          ],
+          [
+            4,
+            64,
+            0
+          ],
+          [
+            0,
+            0,
+            80
+          ]
+        ]
+      },
+      "test_critical_zone_cls": {
+        "n": 265,
+        "accuracy": 0.9283,
+        "macro_precision": 0.9259,
+        "macro_recall": 0.926,
+        "macro_f1": 0.9259,
+        "macro_auc": 0.985,
+        "per_class": {
+          "0": {
+            "precision": 0.8837,
+            "recall": 0.9048,
+            "f1": 0.8941,
+            "auc": 0.977,
+            "support": 84
+          },
+          "1": {
+            "precision": 0.8941,
+            "recall": 0.8837,
+            "f1": 0.8889,
+            "auc": 0.9779,
+            "support": 86
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 0.9895,
+            "f1": 0.9947,
+            "auc": 1.0,
+            "support": 95
+          }
+        },
+        "confusion_matrix": [
+          [
+            76,
+            8,
+            0
+          ],
+          [
+            10,
+            76,
+            0
+          ],
+          [
+            0,
+            1,
+            94
+          ]
+        ]
+      },
+      "test_masked": {
+        "n": 508,
+        "accuracy": 0.9173,
+        "macro_precision": 0.9169,
+        "macro_recall": 0.9142,
+        "macro_f1": 0.9151,
+        "macro_auc": 0.977,
+        "per_class": {
+          "0": {
+            "precision": 0.867,
+            "recall": 0.9106,
+            "f1": 0.8883,
+            "auc": 0.9671,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.8836,
+            "recall": 0.8377,
+            "f1": 0.86,
+            "auc": 0.964,
+            "support": 154
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 0.9943,
+            "f1": 0.9971,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            163,
+            16,
+            0
+          ],
+          [
+            25,
+            129,
+            0
+          ],
+          [
+            0,
+            1,
+            174
+          ]
+        ]
+      },
+      "critical_zone": {
+        "per_chapter": {
+          "76": {
+            "n": 16,
+            "mean": 0.0238,
+            "std": 0.0095,
+            "se": 0.0024
+          },
+          "77": {
+            "n": 23,
+            "mean": 0.0216,
+            "std": 0.0094,
+            "se": 0.002
+          },
+          "78": {
+            "n": 20,
+            "mean": 0.2835,
+            "std": 0.3737,
+            "se": 0.0836
+          },
+          "79": {
+            "n": 10,
+            "mean": 0.0742,
+            "std": 0.1457,
+            "se": 0.0461
+          },
+          "80": {
+            "n": 15,
+            "mean": 0.1751,
+            "std": 0.2618,
+            "se": 0.0676
+          },
+          "81": {
+            "n": 15,
+            "mean": 0.8397,
+            "std": 0.3229,
+            "se": 0.0834
+          },
+          "82": {
+            "n": 19,
+            "mean": 0.777,
+            "std": 0.3659,
+            "se": 0.0839
+          },
+          "83": {
+            "n": 18,
+            "mean": 0.8969,
+            "std": 0.2158,
+            "se": 0.0509
+          },
+          "84": {
+            "n": 17,
+            "mean": 0.8953,
+            "std": 0.2263,
+            "se": 0.0549
+          },
+          "85": {
+            "n": 17,
+            "mean": 0.8228,
+            "std": 0.3005,
+            "se": 0.0729
+          }
+        },
+        "hypothesis_test": {
+          "front_chapters_mean": 0.1181,
+          "back_chapters_mean": 0.8455,
+          "delta_jump": 0.7274,
+          "mann_whitney_u": 6920.0,
+          "mann_whitney_p": 3.218581183943451e-25,
+          "welch_t": 17.8609,
+          "welch_p": 2.7587288946830262e-40,
+          "cohen_d": 2.737,
+          "significant_001": true
+        }
+      },
+      "ood_detection": {
+        "n": 30,
+        "ai_hits": 30,
+        "ai_detection_rate": 1.0,
+        "mean_ai_prob": 0.9678
+      }
+    },
+    "ensemble_3models": {
+      "display_name": "三模型软融合集成",
+      "param_count": 7479283266,
+      "train_seconds": 2034.86,
+      "avg_infer_ms": 52.89,
+      "test_all": {
+        "n": 508,
+        "accuracy": 0.9646,
+        "macro_precision": 0.9676,
+        "macro_recall": 0.9616,
+        "macro_f1": 0.9635,
+        "macro_auc": 0.998,
+        "per_class": {
+          "0": {
+            "precision": 0.9171,
+            "recall": 0.9888,
+            "f1": 0.9516,
+            "auc": 0.9973,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.9857,
+            "recall": 0.8961,
+            "f1": 0.9388,
+            "auc": 0.9968,
+            "support": 154
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            177,
+            2,
+            0
+          ],
+          [
+            16,
+            138,
+            0
+          ],
+          [
+            0,
+            0,
+            175
+          ]
+        ]
+      },
+      "test_global_random": {
+        "n": 243,
+        "accuracy": 0.9794,
+        "macro_precision": 0.9833,
+        "macro_recall": 0.9755,
+        "macro_f1": 0.9787,
+        "macro_auc": 0.9996,
+        "per_class": {
+          "0": {
+            "precision": 0.95,
+            "recall": 1.0,
+            "f1": 0.9744,
+            "auc": 0.9996,
+            "support": 95
+          },
+          "1": {
+            "precision": 1.0,
+            "recall": 0.9265,
+            "f1": 0.9618,
+            "auc": 0.9993,
+            "support": 68
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 80
+          }
+        },
+        "confusion_matrix": [
+          [
+            95,
+            0,
+            0
+          ],
+          [
+            5,
+            63,
+            0
+          ],
+          [
+            0,
+            0,
+            80
+          ]
+        ]
+      },
+      "test_critical_zone_cls": {
+        "n": 265,
+        "accuracy": 0.9509,
+        "macro_precision": 0.9519,
+        "macro_recall": 0.9494,
+        "macro_f1": 0.9489,
+        "macro_auc": 0.996,
+        "per_class": {
+          "0": {
+            "precision": 0.8817,
+            "recall": 0.9762,
+            "f1": 0.9266,
+            "auc": 0.9943,
+            "support": 84
+          },
+          "1": {
+            "precision": 0.974,
+            "recall": 0.8721,
+            "f1": 0.9202,
+            "auc": 0.9937,
+            "support": 86
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 95
+          }
+        },
+        "confusion_matrix": [
+          [
+            82,
+            2,
+            0
+          ],
+          [
+            11,
+            75,
+            0
+          ],
+          [
+            0,
+            0,
+            95
+          ]
+        ]
+      },
+      "test_masked": {
+        "n": 508,
+        "accuracy": 0.9508,
+        "macro_precision": 0.9556,
+        "macro_recall": 0.9468,
+        "macro_f1": 0.9491,
+        "macro_auc": 0.9932,
+        "per_class": {
+          "0": {
+            "precision": 0.8889,
+            "recall": 0.9832,
+            "f1": 0.9337,
+            "auc": 0.9902,
+            "support": 179
+          },
+          "1": {
+            "precision": 0.9778,
+            "recall": 0.8571,
+            "f1": 0.9135,
+            "auc": 0.9895,
+            "support": 154
+          },
+          "2": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "auc": 1.0,
+            "support": 175
+          }
+        },
+        "confusion_matrix": [
+          [
+            176,
+            3,
+            0
+          ],
+          [
+            22,
+            132,
+            0
+          ],
+          [
+            0,
+            0,
+            175
+          ]
+        ]
+      },
+      "critical_zone": {
+        "per_chapter": {
+          "76": {
+            "n": 16,
+            "mean": 0.0179,
+            "std": 0.0079,
+            "se": 0.002
+          },
+          "77": {
+            "n": 23,
+            "mean": 0.0351,
+            "std": 0.0627,
+            "se": 0.0131
+          },
+          "78": {
+            "n": 20,
+            "mean": 0.1692,
+            "std": 0.1982,
+            "se": 0.0443
+          },
+          "79": {
+            "n": 10,
+            "mean": 0.0625,
+            "std": 0.0807,
+            "se": 0.0255
+          },
+          "80": {
+            "n": 15,
+            "mean": 0.1283,
+            "std": 0.1477,
+            "se": 0.0381
+          },
+          "81": {
+            "n": 15,
+            "mean": 0.8207,
+            "std": 0.2805,
+            "se": 0.0724
+          },
+          "82": {
+            "n": 19,
+            "mean": 0.7995,
+            "std": 0.2155,
+            "se": 0.0494
+          },
+          "83": {
+            "n": 18,
+            "mean": 0.8363,
+            "std": 0.1623,
+            "se": 0.0383
+          },
+          "84": {
+            "n": 17,
+            "mean": 0.8431,
+            "std": 0.168,
+            "se": 0.0407
+          },
+          "85": {
+            "n": 17,
+            "mean": 0.8072,
+            "std": 0.1873,
+            "se": 0.0454
+          }
+        },
+        "hypothesis_test": {
+          "front_chapters_mean": 0.0837,
+          "back_chapters_mean": 0.8211,
+          "delta_jump": 0.7374,
+          "mann_whitney_u": 7139.0,
+          "mann_whitney_p": 2.1049733304473735e-28,
+          "welch_t": 28.2022,
+          "welch_p": 1.3097921307457254e-61,
+          "cohen_d": 4.317,
+          "significant_001": true
+        }
+      },
+      "ood_detection": {
+        "n": 30,
+        "ai_hits": 30,
+        "ai_detection_rate": 1.0,
+        "mean_ai_prob": 0.9414
+      }
+    }
+  },
+  "error_cases": [
+    {
+      "id": "hlm_ch014_008",
+      "chapter": 14,
+      "true_label": "前80回原著",
+      "textcnn_pred": "后40回续书",
+      "strong_model": "qwen25_7b_lora",
+      "strong_pred": "前80回原著",
+      "strong_probs": [
+        0.944291,
+        0.027855,
+        0.027855
+      ],
+      "excerpt": "凤姐笑道：“依你说，都没王法了。”宝玉因道：“怎么咱们家没人领牌子做东西？”凤姐道：“人家来领的时候，你还做梦呢。我且问你，你们这夜书多早晚才念呢？”宝玉道：“巴不得这如今就念才好，他们只是不快收拾出书房来，这也无法。”凤姐笑道：“你请我一请，包管就快了。”宝玉道：“你要快也不中用，他们该作到那里的，自然就有了。”凤姐……"
+    },
+    {
+      "id": "hlm_ch078_018",
+      "chapter": 78,
+      "true_label": "前80回原著",
+      "textcnn_pred": "当代AI仿写",
+      "strong_model": "qwen25_7b_lora",
+      "strong_pred": "前80回原著",
+      "strong_probs": [
+        0.841462,
+        0.125072,
+        0.033466
+      ],
+      "excerpt": "孰料鸠鸩恶其高，鹰鸷翻遭罦罬；薋葹妒其臭，茝兰竟被芟蒩。花原自怯，岂奈狂飚？柳本多愁，何禁骤雨！偶遭蛊虿之谗，遂抱膏肓之疾。故樱唇红褪，韵吐呻吟；杏脸香枯，色陈顑颔。诼谣謑诟，出自屏帷；荆棘蓬榛，蔓延窗户。既怀幽沉于不尽，复含罔屈于无穷。高标见嫉，闺闱恨比长沙；贞烈遭危，巾帼惨于雁塞。自蓄辛酸，谁怜夭折？仙云既散，芳趾……"
+    },
+    {
+      "id": "hlm_ch081_010",
+      "chapter": 81,
+      "true_label": "后40回续书",
+      "textcnn_pred": "前80回原著",
+      "strong_model": "qwen25_7b_lora",
+      "strong_pred": "后40回续书",
+      "strong_probs": [
+        0.016527,
+        0.968068,
+        0.015405
+      ],
+      "excerpt": "当铺里人捡起来一看，里头有许多纸人，还有四丸子很香的香。正诧异着呢，那老东西倒回来找这绢包儿。这里的人就把他拿住，身边一搜，搜出一个匣子，里面有象牙刻的一男一女，不穿衣服，光着身子的两个魔王，还有七根朱红绣花针。立时送到锦衣府去，问出许多官员家大户太太姑娘们的隐情事来。所以知会了营里，把他家中一抄，抄出好些泥塑的煞神，……"
+    },
+    {
+      "id": "hlm_ch081_011",
+      "chapter": 81,
+      "true_label": "后40回续书",
+      "textcnn_pred": "前80回原著",
+      "strong_model": "qwen25_7b_lora",
+      "strong_pred": "后40回续书",
+      "strong_probs": [
+        0.020873,
+        0.959671,
+        0.019456
+      ],
+      "excerpt": "王夫人道：“这老货已经问了罪，决不好叫他来对证。没有对证，赵姨娘那里肯认帐。事情又大，闹出来，外面也不雅，等他自作自受，少不得要自己败露的。”贾母道：“你这话说的也是，这样事，没有对证，也难作准。只是佛爷菩萨看的真，他们姐儿两个，如今又比谁不济了呢。罢了，过去的事，凤哥儿也不必提了。今日你和你太太都在我这边吃了晚饭再过……"
+    },
+    {
+      "id": "hlm_ch082_005",
+      "chapter": 82,
+      "true_label": "后40回续书",
+      "textcnn_pred": "前80回原著",
+      "strong_model": "qwen25_7b_lora",
+      "strong_pred": "后40回续书",
+      "strong_probs": [
+        0.031952,
+        0.933769,
+        0.034279
+      ],
+      "excerpt": "明儿好了，原到学里去就完事了。袭人也觉得可怜，说道：“我靠着你睡罢。”便和宝玉捶了一回脊梁，不知不觉大家都睡着了。直到红日高升，方才起来。宝玉道：“不好了，晚了！”急忙梳洗毕，问了安，就往学里来了。代儒已经变着脸，说：“怪不得你老爷生气，说你没出息。第二天你就懒惰，这是什么时候才来！”宝玉把昨儿发烧的话说了一遍，方过去……"
+    }
+  ]
+}

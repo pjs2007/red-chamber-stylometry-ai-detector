@@ -1,0 +1,42 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# OS, IDE & Office temporary lock files
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+*.bak
+
+# Secrets, tokens & credentials (never commit!)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*secret*
+*credential*
+!data/lexicons/character_aliases.json
+
+# Large model weight binaries (>100 MB GitHub limit; reproducible via Colab notebooks)
+checkpoints/macbert_large/*.pt
+checkpoints/macbert_large/*.bin
+checkpoints/macbert_large/*.safetensors
+checkpoints/qwen25_7b_lora/*.safetensors
+checkpoints/qwen25_7b_lora/*.bin
+checkpoints/qwen25_7b_lora/*.pt
+checkpoints/qwen25_7b_lora/tokenizer.json
+
+# Course submission drafts, defense notes, personal guides & obsolete V1 backup archive
+deliverables/
+outputs_v1_backup/
+零基础保姆级操作手册.md
+项目实施计划书.md
+*.log

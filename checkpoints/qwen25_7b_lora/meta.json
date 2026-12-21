@@ -1,0 +1,39 @@
+{
+  "model_key": "qwen25_7b_lora",
+  "display_name": "Qwen2.5-7B-LoRA (7.6B)",
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "max_len": 512,
+  "use_4bit": false,
+  "lora_r": 32,
+  "lora_alpha": 64,
+  "param_count": 7151380992,
+  "trainable_params": 80751104,
+  "train_seconds": 1856.49,
+  "best_val_macro_f1": 0.9968,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.9948,
+      "val_acc": 0.9733,
+      "val_macro_f1": 0.9711
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.2263,
+      "val_acc": 0.9881,
+      "val_macro_f1": 0.9877
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.1841,
+      "val_acc": 0.9941,
+      "val_macro_f1": 0.9935
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.1781,
+      "val_acc": 0.997,
+      "val_macro_f1": 0.9968
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+# Colab A100 一键安装依赖（避免覆盖 Colab 原生 torch/CUDA 防止冲突）
+transformers>=4.51.0
+peft>=0.14.0
+accelerate>=1.2.0
+bitsandbytes>=0.45.0
+datasets>=3.0.0
+sentencepiece>=0.2.0
+opencc-python-reimplemented>=0.1.7
+scikit-learn>=1.4.0
+scipy>=1.12.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+pyyaml>=6.0.1
+fastapi>=0.111.0
+uvicorn>=0.30.0
+streamlit>=1.36.0
+plotly>=5.22.0
+requests>=2.31.0
+tqdm>=4.66.0
