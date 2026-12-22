@@ -32,7 +32,11 @@
 2. `colab/02_train_eval_a100.ipynb`：一键训练 TextCNN / MacBERT-Large (V3 双池化) / Qwen2.5-7B-LoRA + 全套 9 张科研图表、短文本压力测试与 5 折全书扫描
 3. `colab/03_deploy_demo_a100.ipynb`：Colab A100 一键启动 FastAPI + Streamlit 并暴露公网演示链接
 
-> **权重说明**：因 GitHub 单文件 100 MB 限制，`checkpoints/macbert_large/model_v3.pt`（1.24 GB）与 `checkpoints/qwen25_7b_lora/adapter_model.safetensors`（308 MB）未纳入 Git 追踪，可通过 `02_train_eval_a100.ipynb` 一键复现；仓库内置轻量 `TextCNN` 权重、完整清洗数据集、评估预测 JSON、实测推理日志及全部 9 张高清图表，克隆后即可直接本地体验混合推理界面。
+> **预训练/微调权重获取**：
+> - 轻量 `TextCNN` 权重（9.04 MB）、全部清洗数据集、评估预测 JSON、实测推理日志及 9 张高清科研图已直接内置于本仓库；
+> - 大体积 V3 权重已托管于本项目 **[GitHub Releases (`v1.0-weights`)](https://github.com/pjs2007/red-chamber-stylometry-ai-detector/releases/tag/v1.0-weights)**，下载后按路径放入本地目录即可直接加载：
+>   - `model_v3.pt`（1.24 GB）→ `checkpoints/macbert_large/model_v3.pt`
+>   - `adapter_model.safetensors`（308 MB）→ `checkpoints/qwen25_7b_lora/adapter_model.safetensors`
 
 ### 本地运行（Windows 混合推理 / 离线演示模式）
 ```bash
