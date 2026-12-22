@@ -10,6 +10,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.36%2B-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Release](https://img.shields.io/badge/Weights-v1.0--weights-1B365D?style=flat-square&logo=github)](https://github.com/pjs2007/red-chamber-stylometry-ai-detector/releases/tag/v1.0-weights)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2A7B5F?style=flat-square)](LICENSE)
 
 </div>
 
@@ -264,3 +265,11 @@ red-chamber-stylometry-ai-detector/
 2. **自回归大模型短文本截断衰减与自适应集成**：在 100–300 字硬截断压力测试中，双向全序列双池化 `MacBERT-Large V3` 保持了极强韧性（79.82% → 92.54%），而单向因果架构 `Qwen2.5-7B-LoRA` 因默认仅取末位单 Token 池化跌至 55.33% → 63.38%。未来将引入多长度截断训练与全序列注意力池化，并在线上推理层实现**长度自适应动态集成权重**。
 3. **人机混写与多轮对抗改写检测**：当前 AI 样本覆盖 GLM-4、Yi-1.5 与闭源 Gemini 的整段生成；面对“人工精修润色 + 多轮风格对抗”的混合段落，未来需引入对抗微调并将分类粒度由段落级细化为**句子级 AI 占比定位**。
 4. **古籍领域预训练迁移、字词级可解释性与端侧量化**：可进一步引入 `GuwenBERT` / `SikuRoBERTa` 跨作品验证，在前端结合注意力热力图高亮触发判定的虚词与句法片段，并对 `Qwen2.5-7B-LoRA` 执行 4-bit 量化实现消费级笔记本纯离线实时运行。
+
+---
+
+## 开源协议与数据合规声明
+
+- **源代码协议**：本仓库全部原创代码基于 [MIT License](LICENSE) 开源。
+- **文本语料合规**：《红楼梦》120 回通行本原著属公有领域（Public Domain）；AI 仿写语料均为本项目基于开源模型及闭源模型自主生成，不含未经授权的第三方商业文本。
+- **预训练底座与权重协议**：本项目发布的微调权重（`MacBERT-Large V3` 与 `Qwen2.5-7B-LoRA`）须同时遵循其上游基座模型 `hfl/chinese-macbert-large` 与 `Qwen/Qwen2.5-7B-Instruct` 各自的 **Apache-2.0** 开源许可协议。
