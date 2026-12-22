@@ -163,13 +163,42 @@ def _compute_critical_zone_stats(preds: List[Dict[str, Any]], critical_chapters:
                 "se": round(float(arr.std(ddof=1) / np.sqrt(len(vals))) if len(vals) > 1 else 0.0, 4),
             }
 
+    front_ch_means = [per_chapter[str(ch)]["mean"] for ch in sorted(critical_chapters) if ch <= 80 and str(ch) in per_chapter]
+    back_ch_means = [per_chapter[str(ch)]["mean"] for ch in sorted(critical_chapters) if ch > 80 and str(ch) in per_chapter]
+
+    chapter_level_test: Dict[str, Any] = {}
+    if len(front_ch_means) >= 2 and len(back_ch_means) >= 2:
+        fc_arr, bc_arr = np.array(front_ch_means, dtype=np.float64), np.array(back_ch_means, dtype=np.float64)
+        u_ch, p_ch = stats.mannwhitneyu(bc_arr, fc_arr, alternative="greater", method="exact")
+        t_ch, tp_ch = stats.ttest_ind(bc_arr, fc_arr, equal_var=False, alternative="greater")
+        pooled_ch = np.sqrt(((fc_arr.var(ddof=1) + bc_arr.var(ddof=1)) / 2.0) + 1e-12)
+        d_ch = float((bc_arr.mean() - fc_arr.mean()) / pooled_ch)
+        chapter_level_test = {
+            "granularity": "chapter_independent_primary",
+            "n_front_chapters": int(len(fc_arr)),
+            "n_back_chapters": int(len(bc_arr)),
+            "front_chapters_mean": round(float(fc_arr.mean()), 4),
+            "back_chapters_mean": round(float(bc_arr.mean()), 4),
+            "delta_jump": round(float(bc_arr.mean() - fc_arr.mean()), 4),
+            "mann_whitney_u": round(float(u_ch), 2),
+            "mann_whitney_p": float(p_ch),
+            "welch_t": round(float(t_ch), 4),
+            "welch_p": float(tp_ch),
+            "cohen_d": round(d_ch, 3),
+            "significant_001": bool(p_ch < 0.01),
+        }
+
     if len(front_scores) >= 2 and len(back_scores) >= 2:
         u_stat, p_val = stats.mannwhitneyu(back_scores, front_scores, alternative="greater")
-        t_stat, t_pval = stats.ttest_ind(back_scores, front_scores, equal_var=False)
+        t_stat, t_pval = stats.ttest_ind(back_scores, front_scores, equal_var=False, alternative="greater")
         f_arr, b_arr = np.array(front_scores), np.array(back_scores)
         pooled_sd = np.sqrt(((f_arr.var(ddof=1) + b_arr.var(ddof=1)) / 2.0) + 1e-12)
         cohen_d = float((b_arr.mean() - f_arr.mean()) / pooled_sd)
         test_res = {
+            "granularity": "paragraph_exploratory",
+            "note": "段落级检验存在回内相关性（伪重复），严谨独立假设检验请以 chapter_level_test 为主",
+            "n_front_chunks": int(len(f_arr)),
+            "n_back_chunks": int(len(b_arr)),
             "front_chapters_mean": round(float(f_arr.mean()), 4),
             "back_chapters_mean": round(float(b_arr.mean()), 4),
             "delta_jump": round(float(b_arr.mean() - f_arr.mean()), 4),
@@ -183,7 +212,11 @@ def _compute_critical_zone_stats(preds: List[Dict[str, Any]], critical_chapters:
     else:
         test_res = {}
 
-    return {"per_chapter": per_chapter, "hypothesis_test": test_res}
+    return {
+        "per_chapter": per_chapter,
+        "chapter_level_test": chapter_level_test,
+        "hypothesis_test": test_res,
+    }
 
 
 def _plot_metrics_comparison(summary: Dict[str, Any], out_path: Path) -> None:
@@ -354,15 +387,18 @@ def _plot_critical_zone_drift(summary: Dict[str, Any], critical_chapters: List[i
             color=color,
             label=name,
         )
-        ht = cz.get("hypothesis_test", {})
-        if ht:
-            p_str = f"{ht['mann_whitney_p']:.2e}" if ht["mann_whitney_p"] < 0.001 else f"{ht['mann_whitney_p']:.4f}"
+        cht = cz.get("chapter_level_test") or cz.get("hypothesis_test", {})
+        if cht:
+            p_ch = cht["mann_whitney_p"]
+            p_str = f"{p_ch:.2e}" if p_ch < 0.001 else f"{p_ch:.4f}"
+            wp = cht.get("welch_p")
+            wp_str = f", Welch p={wp:.2e}" if wp is not None else ""
             annot_lines.append(
-                f"{name}: ΔS=+{ht['delta_jump']:.3f}, Mann-Whitney p={p_str}, Cohen's d={ht['cohen_d']:.2f}"
+                f"{name}: ΔS=+{cht['delta_jump']:.3f}, 章回级 MW-U p={p_str}{wp_str}"
             )
 
     if annot_lines:
-        box_text = "第 76–80 回 vs 第 81–85 回统计显著性检验：\n" + "\n".join(annot_lines)
+        box_text = "第 76–80 回 vs 第 81–85 回严格章回级独立检验（n=5 vs 5）：\n" + "\n".join(annot_lines)
         ax.text(
             0.015,
             0.97,
@@ -573,23 +609,38 @@ def _write_markdown_report(summary: Dict[str, Any], out_md: Path) -> None:
 
     lines += [
         "",
-        "## 二、第 76–85 回临界区文风断层统计显著性检验（80 回前 vs 81 回后）",
+        "## 二、第 76–85 回临界区文风断层统计显著性检验（严格章回级独立主检验，n=5 vs 5）",
         "",
-        "| 模型 | 76–80回均值 S | 81–85回均值 S | 断层跃迁 ΔS | Mann-Whitney U | p 值 | Cohen's d | 是否显著 (p<0.01) |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "> 说明：为避免同一章回内多段落相关性导致的伪重复（Pseudoreplication），主检验先将每回聚合为单一章回均值（n=5 vs 5，精确单侧 Mann-Whitney U 理论下限 p = 1/C(10,5) = 0.00397）；同时附段落级统计作探索性参考。",
+        "",
+        "| 模型 | 76–80回均值 S | 81–85回均值 S | 跃迁 ΔS | 章回级 MW-U (精确 p) | 章回级 Welch p | 段落级参考 (p / d) |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for k, name, _ in MODEL_ORDER_WITH_ENSEMBLE:
         if k not in summary["models"]:
             continue
-        ht = summary["models"][k]["critical_zone"].get("hypothesis_test", {})
-        if not ht:
+        cz = summary["models"][k]["critical_zone"]
+        cht = cz.get("chapter_level_test", {})
+        ht = cz.get("hypothesis_test", {})
+        if not cht:
             continue
-        p_str = f"{ht['mann_whitney_p']:.2e}" if ht["mann_whitney_p"] < 0.001 else f"{ht['mann_whitney_p']:.4f}"
+        p_ch = f"{cht['mann_whitney_p']:.5f}"
+        wp_ch = f"{cht['welch_p']:.2e}"
+        ref_str = f"{ht['mann_whitney_p']:.2e} / d={ht['cohen_d']:.2f}" if ht else "-"
         lines.append(
-            f"| {name} | {ht['front_chapters_mean']:.4f} | {ht['back_chapters_mean']:.4f} | "
-            f"+{ht['delta_jump']:.4f} | {ht['mann_whitney_u']:.1f} | {p_str} | {ht['cohen_d']:.2f} | "
-            f"{'是' if ht['significant_001'] else '否'} |"
+            f"| {name} | {cht['front_chapters_mean']:.4f} | {cht['back_chapters_mean']:.4f} | "
+            f"+{cht['delta_jump']:.4f} | {cht['mann_whitney_u']:.1f} (**p={p_ch}**) | {wp_ch} | {ref_str} |"
         )
+
+    all120_ht = summary.get("all120_chapter_level_test")
+    if all120_ht:
+        lines += [
+            "",
+            f"- **全书 120 回 5 折盲测章回级独立检验（前 80 回 n={all120_ht['n_front_chapters']} vs 后 40 回 n={all120_ht['n_back_chapters']}）**："
+            f"均值 `{all120_ht['front_chapters_mean']:.4f}` → `{all120_ht['back_chapters_mean']:.4f}`（ΔS = **+{all120_ht['delta_jump']:.4f}**），"
+            f"章回级 Mann-Whitney U = `{all120_ht['mann_whitney_u']:.1f}`（**p = {all120_ht['mann_whitney_p']:.2e}**），"
+            f"Welch t = `{all120_ht['welch_t']:.2f}`（**p = {all120_ht['welch_p']:.2e}**），Cohen's d = **{all120_ht['cohen_d']:.2f}**。",
+        ]
 
     lines += [
         "",
@@ -683,6 +734,37 @@ def run_evaluation_and_plots(config_path: str | Path | None = None) -> Dict[str,
     if test_path.exists():
         summary["error_cases"] = _extract_error_cases(raw_payloads, read_jsonl(test_path), label_names)
 
+    five_fold_file = metrics_dir / "macbert_5fold_all120.json"
+    if five_fold_file.exists():
+        oof_data = json.loads(five_fold_file.read_text(encoding="utf-8")).get("oof_original_preds", [])
+        by_ch_oof: Dict[int, List[float]] = defaultdict(list)
+        for rec in oof_data:
+            p0, p1 = float(rec["probs"][0]), float(rec["probs"][1])
+            by_ch_oof[int(rec["chapter"])].append(p1 / (p0 + p1 + 1e-12))
+        f80_ch = np.array([float(np.mean(by_ch_oof[c])) for c in range(1, 81) if c in by_ch_oof], dtype=np.float64)
+        b40_ch = np.array([float(np.mean(by_ch_oof[c])) for c in range(81, 121) if c in by_ch_oof], dtype=np.float64)
+        if len(f80_ch) >= 2 and len(b40_ch) >= 2:
+            u120, p120 = stats.mannwhitneyu(b40_ch, f80_ch, alternative="greater")
+            t120, tp120 = stats.ttest_ind(b40_ch, f80_ch, equal_var=False, alternative="greater")
+            pooled120 = np.sqrt(
+                ((len(f80_ch) - 1) * f80_ch.var(ddof=1) + (len(b40_ch) - 1) * b40_ch.var(ddof=1))
+                / max(len(f80_ch) + len(b40_ch) - 2, 1)
+            )
+            summary["all120_chapter_level_test"] = {
+                "granularity": "chapter_independent_all120_5fold_oof",
+                "n_front_chapters": int(len(f80_ch)),
+                "n_back_chapters": int(len(b40_ch)),
+                "front_chapters_mean": round(float(f80_ch.mean()), 4),
+                "back_chapters_mean": round(float(b40_ch.mean()), 4),
+                "delta_jump": round(float(b40_ch.mean() - f80_ch.mean()), 4),
+                "mann_whitney_u": round(float(u120), 2),
+                "mann_whitney_p": float(p120),
+                "welch_t": round(float(t120), 4),
+                "welch_p": float(tp120),
+                "cohen_d": round(float((b40_ch.mean() - f80_ch.mean()) / (pooled120 + 1e-12)), 3),
+                "significant_001": bool(p120 < 0.01),
+            }
+
     with open(metrics_dir / "evaluation_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
 
@@ -696,7 +778,6 @@ def run_evaluation_and_plots(config_path: str | Path | None = None) -> Dict[str,
     _plot_ablation_comparison(summary, fig_dir / "06_name_masking_ablation.png")
     _plot_ood_detection(summary, fig_dir / "07_ood_cross_model_detection.png")
 
-    five_fold_file = metrics_dir / "macbert_5fold_all120.json"
     if five_fold_file.exists():
         _plot_5fold_all120(five_fold_file, fig_dir / "08_all120_chapters_5fold_drift.png")
 

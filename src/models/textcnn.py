@@ -13,7 +13,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from sklearn.metrics import accuracy_score, f1_score
 from torch.utils.data import DataLoader, Dataset
 
 from src.data.clean_utils import clean_text
@@ -179,6 +178,8 @@ def _train_single_variant(
     patience: int,
     device: torch.device,
 ) -> Tuple[TextCNN, Dict[str, Any]]:
+    from sklearn.metrics import accuracy_score, f1_score
+
     train_ds = CharTextDataset(train_recs, vocab, max_len=max_len)
     val_ds = CharTextDataset(val_recs, vocab, max_len=max_len)
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
@@ -263,6 +264,8 @@ def train_and_evaluate_textcnn(
     run_hparam_study: bool = True,
 ) -> Dict[str, Any]:
     """训练 TextCNN 主模型（及可选超参对比实验）并导出测试集预测。"""
+    from sklearn.metrics import accuracy_score, f1_score
+
     cfg = load_config(config_path)
     seed_everything(int(cfg["project"]["seed"]))
 

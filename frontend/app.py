@@ -84,7 +84,21 @@ def api_post(base_url: str, path: str, payload: Dict[str, Any] | None = None, ti
         return None
 
 
-def render_model_bar(display_name: str, probs: List[float], pred_label: str, latency_ms: float, source: str) -> None:
+def render_model_bar(
+    display_name: str,
+    probs: List[float] | None,
+    pred_label: str,
+    latency_ms: float,
+    source: str,
+    available: bool = True,
+    reason: str | None = None,
+    weight: float | None = None,
+) -> None:
+    if not available or probs is None:
+        st.markdown(f"#### {display_name}")
+        st.warning(f"⚪ **不可用（未加载）**\n\n{reason or '当前运行环境未加载该模型权重，已自动排除出综合融合，不产生模拟概率。'}")
+        return
+
     labels = ["前80回原著", "后40回续书", "当代AI仿写"]
     colors = [LABEL_COLORS[l] for l in labels]
     fig = go.Figure(
@@ -106,8 +120,9 @@ def render_model_bar(display_name: str, probs: List[float], pred_label: str, lat
         plot_bgcolor="rgba(0,0,0,0)",
     )
     st.plotly_chart(fig, use_container_width=True)
-    badge = "🟢 实时模型" if source == "live_model" else ("🔵 盲测缓存" if source == "cached_blind_test" else "🟡 离线兜底")
-    st.caption(f"判定：**{pred_label}** ｜ 耗时：`{latency_ms:.2f} ms` ｜ 来源：{badge}")
+    badge = "🟢 实时模型推理" if source == "live_model" else "🔵 历史实验回放（A100盲测缓存）"
+    w_txt = f" ｜ 有效融合权重：`{weight*100:.1f}%`" if weight is not None else ""
+    st.caption(f"判定：**{pred_label}** ｜ 耗时：`{latency_ms:.2f} ms`{w_txt} ｜ 来源：{badge}")
 
 
 def render_drift_chart(curve: List[Dict[str, Any]], ch_start: int, ch_end: int) -> None:
@@ -129,6 +144,8 @@ def render_drift_chart(curve: List[Dict[str, Any]], ch_start: int, ch_end: int) 
         chs = [row["chapter"] for row in curve]
         for mkey, title in MODEL_TITLES.items():
             ys = [row.get(mkey) for row in curve]
+            if all(v is None for v in ys):
+                continue
             fig.add_trace(
                 go.Scatter(
                     x=chs,
@@ -165,9 +182,14 @@ with st.sidebar:
     if health:
         st.success(f"后端在线 ｜ 模式：`{health['runtime_mode']}`")
         st.markdown("**已挂载模型状态：**")
+        status_label = {
+            "live": "实时推理可用",
+            "replay_only": "未加载（仅盲测样例历史回放）",
+            "unavailable": "不可用（未加载）",
+        }
         for mkey, st_txt in health["models"].items():
-            icon = "🟢" if st_txt == "live" else ("🔵" if "cached" in st_txt else "🟡")
-            st.markdown(f"- {icon} `{MODEL_TITLES.get(mkey, mkey)}`：{st_txt}")
+            icon = "🟢" if st_txt == "live" else ("🔵" if st_txt == "replay_only" else "⚪")
+            st.markdown(f"- {icon} `{MODEL_TITLES.get(mkey, mkey)}`：{status_label.get(st_txt, st_txt)}")
     else:
         st.error("无法连接 FastAPI 后端，请先启动 `uvicorn backend.main:app` 或检查云端隧道链接。")
 
@@ -201,6 +223,10 @@ with tab1:
 
     if "input_text" not in st.session_state:
         st.session_state["input_text"] = ""
+    if "preset_sample_id" not in st.session_state:
+        st.session_state["preset_sample_id"] = None
+    if "preset_sample_text" not in st.session_state:
+        st.session_state["preset_sample_text"] = ""
 
     preset_data = api_get(api_url, "/api/v1/samples", timeout=5.0) or {}
     presets = preset_data.get("samples", {})
@@ -209,12 +235,18 @@ with tab1:
     with bcol1:
         if st.button("📖 填入前80回样例", use_container_width=True) and "front80" in presets:
             st.session_state["input_text"] = presets["front80"]["text"]
+            st.session_state["preset_sample_id"] = presets["front80"].get("id")
+            st.session_state["preset_sample_text"] = presets["front80"]["text"]
     with bcol2:
         if st.button("📕 填入后40回样例", use_container_width=True) and "back40" in presets:
             st.session_state["input_text"] = presets["back40"]["text"]
+            st.session_state["preset_sample_id"] = presets["back40"].get("id")
+            st.session_state["preset_sample_text"] = presets["back40"]["text"]
     with bcol3:
         if st.button("🤖 填入 AI 仿写样例", use_container_width=True) and "ai_imitation" in presets:
             st.session_state["input_text"] = presets["ai_imitation"]["text"]
+            st.session_state["preset_sample_id"] = presets["ai_imitation"].get("id")
+            st.session_state["preset_sample_text"] = presets["ai_imitation"]["text"]
     with bcol4:
         mask_toggle = st.toggle("🛡️ 开启去人名消融（专有姓名及别称替换为“某人”）", value=False)
 
@@ -225,26 +257,57 @@ with tab1:
         placeholder="在此粘贴任意《红楼梦》段落或大模型生成的“伪红楼梦”仿写文本……",
     )
 
-    if st.button("🚀 立即执行三模型联合鉴伪", type="primary"):
+    # 若用户手动修改了预设样例文本，自动清除 sample_id，避免误用历史回放缓存
+    matched_sample_id = (
+        st.session_state.get("preset_sample_id")
+        if user_text.strip() and user_text.strip() == st.session_state.get("preset_sample_text", "").strip()
+        else None
+    )
+
+    if st.button("🚀 立即执行多模型联合鉴伪", type="primary"):
         if len(user_text.strip()) < 15:
             st.warning("请至少输入 15 个字以上的文本再进行鉴伪。")
         else:
-            with st.spinner("正在调用三组跨量级模型推理……"):
+            with st.spinner("正在执行真实模型推理 / 历史盲测核验……"):
                 resp = api_post(
                     api_url,
                     "/api/v1/predict",
-                    {"text": user_text, "mask_names": mask_toggle},
+                    {
+                        "text": user_text,
+                        "mask_names": mask_toggle,
+                        "sample_id": matched_sample_id,
+                    },
                 )
             if resp:
                 st.session_state["last_single_resp"] = resp
 
     if "last_single_resp" in st.session_state:
         res = st.session_state["last_single_resp"]
+        pmode = res.get("prediction_mode", "unavailable")
+        eff_w = res.get("effective_weights", {})
+        weight_desc = " + ".join(
+            f"{MODEL_TITLES.get(k, k)} ({w*100:.0f}%)" for k, w in eff_w.items()
+        )
+
+        if pmode == "live_inference":
+            st.success(f"🟢 **实时模型推理模式** ｜ 当前参与融合的模型及归一化权重：{weight_desc}")
+        elif pmode == "historical_replay":
+            st.info(f"🔵 **历史实验回放模式**（本结果来自 A100 独立盲测真实预测记录，非本机实时推理）｜ 融合权重：{weight_desc}")
+        elif pmode == "hybrid_live_and_replay":
+            live_names = "、".join(MODEL_TITLES.get(k, k) for k in res.get("live_models", []))
+            replay_names = "、".join(MODEL_TITLES.get(k, k) for k in res.get("replay_models", []))
+            st.info(
+                f"🟡 **实时推理 + 历史实验回放混合展示** ｜ 实时推理：`{live_names}`；历史盲测回放：`{replay_names}` ｜ 融合权重：{weight_desc}"
+            )
+        else:
+            st.error("⚪ **当前无可用模型**：自由文本需要至少加载一个本地权重（如 TextCNN / MacBERT）；或点击上方预设盲测样例查看真实历史实验回放。")
+
+        c_probs = res.get("consensus_probs")
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("综合判定类别", res["consensus_label"])
-        m2.metric("AI 仿写风险概率", f"{res['consensus_probs'][2]*100:.1f}%")
+        m2.metric("AI 仿写风险概率", f"{c_probs[2]*100:.1f}%" if c_probs else "不可用")
         m3.metric("清洗后字数 / 去人名次", f"{res['cleaned_chars']} 字 / {res['mask_count']} 次")
-        m4.metric("三模型总耗时", f"{res['total_latency_ms']:.1f} ms")
+        m4.metric("总耗时", f"{res['total_latency_ms']:.1f} ms")
 
         if res["mask_names"]:
             st.info(f"**去人名消融预处理预览**（共替换 {res['mask_count']} 处专名）：{res['processed_preview']}")
@@ -255,10 +318,13 @@ with tab1:
                 mr = res["models"][mkey]
                 render_model_bar(
                     mr["display_name"],
-                    mr["probs"],
+                    mr.get("probs"),
                     mr["pred_label"],
                     mr["latency_ms"],
                     mr["source"],
+                    available=mr.get("available", True),
+                    reason=mr.get("reason"),
+                    weight=eff_w.get(mkey),
                 )
 
 # ==================== Tab 2: 批量章节盲测扫描队列 ====================

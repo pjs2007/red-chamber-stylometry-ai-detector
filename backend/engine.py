@@ -1,8 +1,7 @@
-"""多尺度模型统一推理引擎（自动适配 A100 实时 / 本地混合 / 离线演示回放三种模式）。"""
+"""多尺度模型统一推理引擎（严格区分真实实时推理、历史盲测回放与未加载不可用状态，杜绝启发式模拟混入）。"""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import time
@@ -12,7 +11,7 @@ from typing import Any, Dict, List
 import numpy as np
 
 from src.data.clean_utils import CharacterNameMasker, clean_text
-from src.utils import load_config, resolve_path
+from src.utils import load_config, read_jsonl, resolve_path
 
 
 MODEL_DISPLAY = {
@@ -21,14 +20,15 @@ MODEL_DISPLAY = {
     "qwen25_7b_lora": "Qwen2.5-7B-LoRA (7.6B)",
 }
 
-# 离线极端兜底轻量特征启发器（仅在没有任何训练权重且输入未知新文本时启用，并显式标记为 fallback）
-_MODERN_AI_MARKERS = ("仿佛", "不由", "淡淡一笑", "微微", "嘴角", "神情", "气氛", "浮现", "思绪", "温声", "轻声道")
-_BACK40_MARKERS = ("正是", "果然", "且说", "却说", "如今", "功名", "科场", "家业", "银子", "凄凉", "叹息")
-_FRONT80_MARKERS = ("笑道", "丫头", "老太太", "凤姐", "笑道：", "呢", "罢了", "好生", "素日", "顽笑")
+BASE_ENSEMBLE_WEIGHTS = {
+    "textcnn": 0.15,
+    "macbert_large": 0.35,
+    "qwen25_7b_lora": 0.50,
+}
 
 
 class MultiModelEngine:
-    """统一管理 TextCNN、MacBERT-Large 与 Qwen2.5-7B-LoRA 的加载与推理。"""
+    """统一管理 TextCNN、MacBERT-Large 与 Qwen2.5-7B-LoRA 的加载、真实推理与历史实验回放。"""
 
     def __init__(self, config_path: str | Path | None = None, mode: str | None = None) -> None:
         self.cfg = load_config(config_path)
@@ -44,7 +44,10 @@ class MultiModelEngine:
         self.mode = self._resolve_mode(requested)
         self.predictors: Dict[str, Any] = {}
         self.model_status: Dict[str, str] = {}
+        self.model_unavailable_reason: Dict[str, str] = {}
         self.cached_preds: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        self.sample_id_to_clean_text: Dict[str, str] = {}
+        self.clean_text_to_sample_id: Dict[str, str] = {}
 
         self._load_cached_predictions()
         self._load_models()
@@ -52,22 +55,26 @@ class MultiModelEngine:
     def _resolve_mode(self, requested: str) -> str:
         if requested in ("a100_live", "local_hybrid", "demo_replay"):
             return requested
-        # auto 模式自动探测硬件与权重
         try:
             import torch
 
             if torch.cuda.is_available():
                 vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-                if vram_gb >= 18.0 and (self.ckpt_root / "qwen25_7b_lora" / "meta.json").exists():
+                if vram_gb >= 18.0 and (self.ckpt_root / "qwen25_7b_lora" / "adapter_model.safetensors").exists():
                     return "a100_live"
         except Exception:
             pass
-        if (self.ckpt_root / "textcnn" / "model.pt").exists() or (self.ckpt_root / "macbert_large" / "meta.json").exists():
+        has_local_weights = (
+            (self.ckpt_root / "textcnn" / "model.pt").exists()
+            or (self.ckpt_root / "macbert_large" / "model_v3.pt").exists()
+            or (self.ckpt_root / "macbert_large" / "model.safetensors").exists()
+        )
+        if has_local_weights:
             return "local_hybrid"
         return "demo_replay"
 
     def _load_cached_predictions(self) -> None:
-        """加载离线盲测集预测缓存，供本地兜底或快速演示回放使用。"""
+        """加载正式盲测集保存的真实历史预测结果，并建立文本精确索引以供历史实验回放。"""
         for key in MODEL_DISPLAY:
             fp = self.metrics_dir / f"preds_{key}.json"
             mapping: Dict[str, Dict[str, Any]] = {}
@@ -84,10 +91,33 @@ class MultiModelEngine:
                     pass
             self.cached_preds[key] = mapping
 
+        # 建立盲测集 & OOD 集精确清洗文本映射，防止编辑后的新文本误命中历史缓存
+        proc_dir = resolve_path(self.cfg["paths"]["processed_dir"])
+        for fname in ("test.jsonl", "ood_test.jsonl"):
+            fp = proc_dir / fname
+            if not fp.exists():
+                continue
+            try:
+                for rec in read_jsonl(fp):
+                    sid = str(rec.get("id", "")).strip()
+                    txt = clean_text(str(rec.get("text", "")))
+                    if sid and txt:
+                        self.sample_id_to_clean_text[sid] = txt
+                        self.clean_text_to_sample_id[txt] = sid
+            except Exception:
+                pass
+
+    def _mark_unloaded(self, key: str, reason: str) -> None:
+        self.model_unavailable_reason[key] = reason
+        if self.cached_preds.get(key):
+            self.model_status[key] = "replay_only"
+        else:
+            self.model_status[key] = "unavailable"
+
     def _load_models(self) -> None:
         if self.mode == "demo_replay":
             for k in MODEL_DISPLAY:
-                self.model_status[k] = "cached_replay" if self.cached_preds.get(k) else "demo_fallback"
+                self._mark_unloaded(k, "当前为纯历史回放模式（demo_replay），未加载本地权重")
             return
 
         # 1. TextCNN（极轻量，live / hybrid 均直接加载）
@@ -99,80 +129,102 @@ class MultiModelEngine:
                 self.predictors["textcnn"] = TextCNNPredictor(t_dir)
                 self.model_status["textcnn"] = "live"
             except Exception as exc:
-                self.model_status["textcnn"] = f"fallback({exc.__class__.__name__})"
+                self._mark_unloaded("textcnn", f"TextCNN 加载失败：{exc.__class__.__name__}")
         else:
-            self.model_status["textcnn"] = "cached_replay" if self.cached_preds.get("textcnn") else "demo_fallback"
+            self._mark_unloaded("textcnn", "未检测到本地权重 checkpoints/textcnn/model.pt")
 
         # 2. MacBERT-Large
         m_dir = self.ckpt_root / "macbert_large"
+        has_macbert_weights = (m_dir / "model_v3.pt").exists() or (m_dir / "model.safetensors").exists() or (m_dir / "pytorch_model.bin").exists()
         load_macbert = self.mode == "a100_live" or (
             self.mode == "local_hybrid" and os.environ.get("LOAD_LOCAL_MACBERT", "1") == "1"
         )
-        if load_macbert and (m_dir / "meta.json").exists():
+        if load_macbert and has_macbert_weights:
             try:
                 from src.models.train_macbert import MacBERTPredictor
 
                 self.predictors["macbert_large"] = MacBERTPredictor(m_dir)
                 self.model_status["macbert_large"] = "live"
             except Exception as exc:
-                self.model_status["macbert_large"] = f"fallback({exc.__class__.__name__})"
+                self._mark_unloaded("macbert_large", f"MacBERT-Large 加载失败：{exc.__class__.__name__}")
         else:
-            self.model_status["macbert_large"] = (
-                "cached_replay" if self.cached_preds.get("macbert_large") else "demo_fallback"
+            reason = (
+                "本地模式已关闭 MacBERT 加载（LOAD_LOCAL_MACBERT=0）"
+                if not load_macbert
+                else "未检测到本地权重 checkpoints/macbert_large/model_v3.pt（可从 Releases 下载）"
             )
+            self._mark_unloaded("macbert_large", reason)
 
-        # 3. Qwen2.5-7B-LoRA（A100 实时加载；本地模式自动切换缓存回放防止显存溢出）
+        # 3. Qwen2.5-7B-LoRA（A100 实时加载；本地模式默认不加载 7B 大模型，仅支持盲测样例历史回放）
         q_dir = self.ckpt_root / "qwen25_7b_lora"
-        if self.mode == "a100_live" and (q_dir / "meta.json").exists():
+        has_qwen_weights = (q_dir / "adapter_model.safetensors").exists() or (q_dir / "adapter_model.bin").exists()
+        if self.mode == "a100_live" and has_qwen_weights:
             try:
                 from src.models.train_qwen_lora import QwenLoRAPredictor
 
                 self.predictors["qwen25_7b_lora"] = QwenLoRAPredictor(q_dir)
                 self.model_status["qwen25_7b_lora"] = "live"
             except Exception as exc:
-                self.model_status["qwen25_7b_lora"] = f"fallback({exc.__class__.__name__})"
+                self._mark_unloaded("qwen25_7b_lora", f"Qwen2.5-7B-LoRA 加载失败：{exc.__class__.__name__}")
         else:
-            self.model_status["qwen25_7b_lora"] = (
-                "cached_replay" if self.cached_preds.get("qwen25_7b_lora") else "demo_fallback"
+            reason = (
+                "本地轻薄本模式默认不加载 7.15B 大模型（需 ≥18GB 显存的 A100 环境实时推理；盲测样例可回放历史结果）"
+                if self.mode != "a100_live"
+                else "未检测到 LoRA 权重 checkpoints/qwen25_7b_lora/adapter_model.safetensors"
             )
+            self._mark_unloaded("qwen25_7b_lora", reason)
 
-    def _fallback_predict(self, model_key: str, text: str, sample_id: str | None = None, mask_names: bool = False) -> Dict[str, Any]:
-        """当某个大模型在轻薄本本地不可用时，优先命中盲测缓存，否则返回平滑兜底预测。"""
+    def _resolve_verified_sample_id(self, cleaned_text: str, requested_sample_id: str | None) -> str | None:
+        """仅当文本与历史盲测样本严格一致时才允许命中历史回放缓存，杜绝修改后文本误用旧缓存。"""
+        if requested_sample_id:
+            expected = self.sample_id_to_clean_text.get(requested_sample_id)
+            if expected is None or expected == cleaned_text:
+                return requested_sample_id
+        return self.clean_text_to_sample_id.get(cleaned_text)
+
+    def _lookup_cached_or_unavailable(
+        self,
+        model_key: str,
+        cleaned_text: str,
+        sample_id: str | None = None,
+        mask_names: bool = False,
+    ) -> Dict[str, Any]:
+        """未加载模型绝不使用启发式伪造概率：仅允许精确命中真实历史盲测回放，否则明确返回不可用。"""
         t0 = time.perf_counter()
-        cache_key = f"{sample_id}__masked" if (sample_id and mask_names) else sample_id
+        verified_id = self._resolve_verified_sample_id(cleaned_text, sample_id)
+        cache_key = f"{verified_id}__masked" if (verified_id and mask_names) else verified_id
+
         if cache_key and cache_key in self.cached_preds.get(model_key, {}):
             hit = self.cached_preds[model_key][cache_key]
             probs = [float(x) for x in hit["probs"]]
             pred = int(hit["pred"])
             return {
+                "available": True,
                 "model_key": model_key,
                 "display_name": MODEL_DISPLAY[model_key],
                 "pred": pred,
                 "pred_label": self.label_names[pred],
                 "probs": [round(x, 6) for x in probs],
-                "latency_ms": round((time.perf_counter() - t0) * 1000.0 + 1.5, 2),
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "source": "cached_blind_test",
+                "matched_sample_id": verified_id,
+                "reason": None,
             }
 
-        # 确定性轻量风格特征兜底（保证离线未训练状态下界面全链路也可演示）
-        seed_int = int(hashlib.md5((model_key + text).encode("utf-8")).hexdigest()[:8], 16)
-        rng = np.random.default_rng(seed_int)
-        s_front = 1.0 + 0.45 * sum(text.count(w) for w in _FRONT80_MARKERS)
-        s_back = 0.8 + 0.50 * sum(text.count(w) for w in _BACK40_MARKERS)
-        s_ai = 0.7 + 0.65 * sum(text.count(w) for w in _MODERN_AI_MARKERS)
-        scale = {"textcnn": 0.9, "macbert_large": 1.15, "qwen25_7b_lora": 1.35}[model_key]
-        logits = np.array([s_front, s_back, s_ai], dtype=np.float64) * scale + rng.normal(0, 0.15, size=3)
-        logits -= logits.max()
-        probs = np.exp(logits) / np.exp(logits).sum()
-        pred = int(np.argmax(probs))
+        reason = self.model_unavailable_reason.get(model_key, "模型未加载")
+        if self.cached_preds.get(model_key):
+            reason = f"{reason}；当前输入为自由文本，未命中盲测缓存"
         return {
+            "available": False,
             "model_key": model_key,
             "display_name": MODEL_DISPLAY[model_key],
-            "pred": pred,
-            "pred_label": self.label_names[pred],
-            "probs": [round(float(x), 6) for x in probs],
-            "latency_ms": round((time.perf_counter() - t0) * 1000.0 + 2.0, 2),
-            "source": "offline_demo_fallback",
+            "pred": None,
+            "pred_label": "不可用（未加载）",
+            "probs": None,
+            "latency_ms": 0.0,
+            "source": "unavailable",
+            "matched_sample_id": None,
+            "reason": reason,
         }
 
     def predict_all(
@@ -181,7 +233,7 @@ class MultiModelEngine:
         mask_names: bool = False,
         sample_id: str | None = None,
     ) -> Dict[str, Any]:
-        """对输入文本执行三模型统一推理并返回结构化结果。"""
+        """对输入文本执行多模型推理：只对实际可用模型重新归一化权重计算综合判定。"""
         t_total = time.perf_counter()
         cleaned = clean_text(text)
         mask_count = 0
@@ -193,29 +245,63 @@ class MultiModelEngine:
         for key in MODEL_DISPLAY:
             if key in self.predictors:
                 res = self.predictors[key].predict(infer_text)
+                res["available"] = True
                 res["pred_label"] = self.label_names[int(res["pred"])]
                 res["source"] = "live_model"
+                res["matched_sample_id"] = None
+                res["reason"] = None
                 results[key] = res
             else:
-                results[key] = self._fallback_predict(key, infer_text, sample_id=sample_id, mask_names=mask_names)
+                results[key] = self._lookup_cached_or_unavailable(
+                    key,
+                    cleaned_text=cleaned,
+                    sample_id=sample_id,
+                    mask_names=mask_names,
+                )
 
-        # 计算加权集成共识（优先参考已实时加载或量级最高模型）
-        weights = {"textcnn": 0.15, "macbert_large": 0.35, "qwen25_7b_lora": 0.50}
-        avg_probs = np.zeros(3, dtype=np.float64)
-        for k, w in weights.items():
-            avg_probs += w * np.array(results[k]["probs"], dtype=np.float64)
-        avg_probs /= avg_probs.sum()
-        consensus_pred = int(np.argmax(avg_probs))
+        # 仅对真实可用模型（实时推理或精确命中历史盲测回放）重新归一化权重
+        active_keys = [k for k in MODEL_DISPLAY if results[k]["available"] and results[k]["probs"] is not None]
+        live_keys = [k for k in active_keys if results[k]["source"] == "live_model"]
+        replay_keys = [k for k in active_keys if results[k]["source"] == "cached_blind_test"]
+
+        effective_weights: Dict[str, float] = {}
+        if active_keys:
+            total_w = sum(BASE_ENSEMBLE_WEIGHTS[k] for k in active_keys)
+            avg_probs = np.zeros(3, dtype=np.float64)
+            for k in active_keys:
+                norm_w = BASE_ENSEMBLE_WEIGHTS[k] / total_w
+                effective_weights[k] = round(norm_w, 4)
+                avg_probs += norm_w * np.array(results[k]["probs"], dtype=np.float64)
+            avg_probs /= max(float(avg_probs.sum()), 1e-12)
+            consensus_pred: int | None = int(np.argmax(avg_probs))
+            consensus_label = self.label_names[consensus_pred]
+            consensus_probs: List[float] | None = [round(float(x), 6) for x in avg_probs]
+            if live_keys and not replay_keys:
+                prediction_mode = "live_inference"
+            elif replay_keys and not live_keys:
+                prediction_mode = "historical_replay"
+            else:
+                prediction_mode = "hybrid_live_and_replay"
+        else:
+            consensus_pred = None
+            consensus_label = "无可用模型"
+            consensus_probs = None
+            prediction_mode = "unavailable"
 
         return {
             "runtime_mode": self.mode,
+            "prediction_mode": prediction_mode,
+            "active_models": active_keys,
+            "live_models": live_keys,
+            "replay_models": replay_keys,
+            "effective_weights": effective_weights,
             "cleaned_chars": len(cleaned),
             "mask_names": mask_names,
             "mask_count": mask_count,
             "processed_preview": infer_text[:180] + ("……" if len(infer_text) > 180 else ""),
             "consensus_pred": consensus_pred,
-            "consensus_label": self.label_names[consensus_pred],
-            "consensus_probs": [round(float(x), 6) for x in avg_probs],
+            "consensus_label": consensus_label,
+            "consensus_probs": consensus_probs,
             "total_latency_ms": round((time.perf_counter() - t_total) * 1000.0, 2),
             "models": results,
         }
@@ -225,5 +311,7 @@ class MultiModelEngine:
             "status": "ok",
             "runtime_mode": self.mode,
             "models": self.model_status,
+            "unavailable_reasons": self.model_unavailable_reason,
+            "base_weights": BASE_ENSEMBLE_WEIGHTS,
             "label_names": self.label_names,
         }

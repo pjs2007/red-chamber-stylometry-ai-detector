@@ -286,6 +286,22 @@
           "welch_t": 20.1503,
           "welch_p": 9.106726726410078e-39,
           "cohen_d": 3.078,
+          "significant_001": true,
+          "granularity": "paragraph_exploratory",
+          "note": "段落级检验存在回内相关性（伪重复），严谨独立假设检验请以 chapter_level_test 为主"
+        },
+        "chapter_level_test": {
+          "granularity": "chapter_independent_primary",
+          "n_front_chapters": 5,
+          "n_back_chapters": 5,
+          "front_chapters_mean": 0.0673,
+          "back_chapters_mean": 0.629,
+          "delta_jump": 0.5617,
+          "mann_whitney_u": 25.0,
+          "mann_whitney_p": 0.003968253968253968,
+          "welch_t": 19.2439,
+          "welch_p": 3.060645782591728e-08,
+          "cohen_d": 12.171,
           "significant_001": true
         }
       },
@@ -565,6 +581,22 @@
           "welch_t": 26.7787,
           "welch_p": 3.621927763483549e-54,
           "cohen_d": 4.094,
+          "significant_001": true,
+          "granularity": "paragraph_exploratory",
+          "note": "段落级检验存在回内相关性（伪重复），严谨独立假设检验请以 chapter_level_test 为主"
+        },
+        "chapter_level_test": {
+          "granularity": "chapter_independent_primary",
+          "n_front_chapters": 5,
+          "n_back_chapters": 5,
+          "front_chapters_mean": 0.0439,
+          "back_chapters_mean": 0.866,
+          "delta_jump": 0.8221,
+          "mann_whitney_u": 25.0,
+          "mann_whitney_p": 0.003968253968253968,
+          "welch_t": 52.7059,
+          "welch_p": 9.388819136180052e-12,
+          "cohen_d": 33.334,
           "significant_001": true
         }
       },
@@ -844,6 +876,22 @@
           "welch_t": 17.8609,
           "welch_p": 2.7587288946830262e-40,
           "cohen_d": 2.737,
+          "significant_001": true,
+          "granularity": "paragraph_exploratory",
+          "note": "段落级检验存在回内相关性（伪重复），严谨独立假设检验请以 chapter_level_test 为主"
+        },
+        "chapter_level_test": {
+          "granularity": "chapter_independent_primary",
+          "n_front_chapters": 5,
+          "n_back_chapters": 5,
+          "front_chapters_mean": 0.1156,
+          "back_chapters_mean": 0.8463,
+          "delta_jump": 0.7307,
+          "mann_whitney_u": 25.0,
+          "mann_whitney_p": 0.003968253968253968,
+          "welch_t": 13.2236,
+          "welch_p": 1.0176022435737684e-05,
+          "cohen_d": 8.363,
           "significant_001": true
         }
       },
@@ -1123,6 +1171,22 @@
           "welch_t": 28.2022,
           "welch_p": 1.3097921307457254e-61,
           "cohen_d": 4.317,
+          "significant_001": true,
+          "granularity": "paragraph_exploratory",
+          "note": "段落级检验存在回内相关性（伪重复），严谨独立假设检验请以 chapter_level_test 为主"
+        },
+        "chapter_level_test": {
+          "granularity": "chapter_independent_primary",
+          "n_front_chapters": 5,
+          "n_back_chapters": 5,
+          "front_chapters_mean": 0.0826,
+          "back_chapters_mean": 0.8214,
+          "delta_jump": 0.7388,
+          "mann_whitney_u": 25.0,
+          "mann_whitney_p": 0.003968253968253968,
+          "welch_t": 24.757,
+          "welch_p": 1.9760064491781643e-06,
+          "cohen_d": 15.658,
           "significant_001": true
         }
       },
@@ -1205,5 +1269,19 @@
       ],
       "excerpt": "明儿好了，原到学里去就完事了。袭人也觉得可怜，说道：“我靠着你睡罢。”便和宝玉捶了一回脊梁，不知不觉大家都睡着了。直到红日高升，方才起来。宝玉道：“不好了，晚了！”急忙梳洗毕，问了安，就往学里来了。代儒已经变着脸，说：“怪不得你老爷生气，说你没出息。第二天你就懒惰，这是什么时候才来！”宝玉把昨儿发烧的话说了一遍，方过去……"
     }
-  ]
+  ],
+  "all120_chapter_level_test": {
+    "granularity": "chapter_independent_all120_5fold_oof",
+    "n_front_chapters": 80,
+    "n_back_chapters": 40,
+    "front_chapters_mean": 0.1088,
+    "back_chapters_mean": 0.9296,
+    "delta_jump": 0.8208,
+    "mann_whitney_u": 3179.0,
+    "mann_whitney_p": 7.643220126552343e-19,
+    "welch_t": 38.075,
+    "welch_p": 3.0234701597595363e-68,
+    "cohen_d": 6.097,
+    "significant_001": true
+  }
 }

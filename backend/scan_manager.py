@@ -156,25 +156,30 @@ class BatchScanManager:
                 sample_id=item["id"],
             )
 
-            # 记录结构化扫描日志
-            self.logger.record(
-                request_type="batch_scan",
-                model_version="ensemble_3models",
-                input_chars=res["cleaned_chars"],
-                latency_ms=res["total_latency_ms"],
-                pred_label=res["consensus_label"],
-                probs=res["consensus_probs"],
-                mask_names=self._mask_names,
-                mask_count=res["mask_count"],
-                chapter=ch,
-                sample_id=item["id"],
-                runtime_mode=res["runtime_mode"],
-            )
+            # 记录结构化扫描日志（仅在至少有一个真实可用模型时落盘）
+            if res["consensus_probs"] is not None:
+                self.logger.record(
+                    request_type="batch_scan",
+                    model_version=f"ensemble({res['prediction_mode']})",
+                    input_chars=res["cleaned_chars"],
+                    latency_ms=res["total_latency_ms"],
+                    pred_label=res["consensus_label"],
+                    probs=res["consensus_probs"],
+                    mask_names=self._mask_names,
+                    mask_count=res["mask_count"],
+                    chapter=ch,
+                    sample_id=item["id"],
+                    runtime_mode=f"{res['runtime_mode']}:{res['prediction_mode']}",
+                )
 
-            per_model_s: Dict[str, float] = {}
+            per_model_s: Dict[str, float | None] = {}
             for mkey in MODEL_DISPLAY:
-                p0, p1 = res["models"][mkey]["probs"][0], res["models"][mkey]["probs"][1]
-                per_model_s[mkey] = round(p1 / (p0 + p1 + 1e-12), 4)
+                mres = res["models"][mkey]
+                if mres.get("available") and mres.get("probs") is not None:
+                    p0, p1 = mres["probs"][0], mres["probs"][1]
+                    per_model_s[mkey] = round(p1 / (p0 + p1 + 1e-12), 4)
+                else:
+                    per_model_s[mkey] = None
 
             with self._lock:
                 self._current_chapter = ch
@@ -184,6 +189,7 @@ class BatchScanManager:
                         "id": item["id"],
                         "chapter": ch,
                         "true_label": int(item["label"]),
+                        "prediction_mode": res["prediction_mode"],
                         "consensus_pred": res["consensus_pred"],
                         "consensus_label": res["consensus_label"],
                         "scores_s": per_model_s,
@@ -201,14 +207,17 @@ class BatchScanManager:
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
             by_ch: Dict[int, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+            ch_counts: Dict[int, int] = defaultdict(int)
             for r in self._results:
                 ch = r["chapter"]
+                ch_counts[ch] += 1
                 for mkey, sval in r["scores_s"].items():
-                    by_ch[ch][mkey].append(sval)
+                    if sval is not None:
+                        by_ch[ch][mkey].append(sval)
 
             chapter_curve: List[Dict[str, Any]] = []
-            for ch in sorted(by_ch.keys()):
-                row: Dict[str, Any] = {"chapter": ch, "count": len(by_ch[ch]["textcnn"])}
+            for ch in sorted(ch_counts.keys()):
+                row: Dict[str, Any] = {"chapter": ch, "count": ch_counts[ch]}
                 for mkey in MODEL_DISPLAY:
                     vals = by_ch[ch].get(mkey, [])
                     row[mkey] = round(float(np.mean(vals)), 4) if vals else None

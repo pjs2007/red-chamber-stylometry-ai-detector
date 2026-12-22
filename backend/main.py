@@ -40,6 +40,7 @@ app.add_middleware(
 class PredictRequest(BaseModel):
     text: str = Field(..., min_length=15, description="待鉴伪的中文文本段落")
     mask_names: bool = Field(default=False, description="是否开启去人名消融（统一替换为“某人”）")
+    sample_id: str | None = Field(default=None, description="可选：盲测样例 ID（用于未加载大模型时精确匹配历史实验回放）")
 
 
 class ScanStartRequest(BaseModel):
@@ -56,10 +57,12 @@ def health() -> Dict[str, Any]:
 
 @app.post("/api/v1/predict")
 def predict_single(req: PredictRequest) -> Dict[str, Any]:
-    res = engine.predict_all(text=req.text, mask_names=req.mask_names)
+    res = engine.predict_all(text=req.text, mask_names=req.mask_names, sample_id=req.sample_id)
     for mkey, mres in res["models"].items():
+        if not mres.get("available") or mres.get("probs") is None:
+            continue
         logger.record(
-            request_type="single",
+            request_type="single_replay" if mres["source"] == "cached_blind_test" else "single",
             model_version=mres["display_name"],
             input_chars=res["cleaned_chars"],
             latency_ms=mres["latency_ms"],
@@ -67,7 +70,8 @@ def predict_single(req: PredictRequest) -> Dict[str, Any]:
             probs=mres["probs"],
             mask_names=req.mask_names,
             mask_count=res["mask_count"],
-            runtime_mode=res["runtime_mode"],
+            sample_id=mres.get("matched_sample_id") or req.sample_id,
+            runtime_mode=f"{res['runtime_mode']}:{mres['source']}",
         )
     return res
 
@@ -151,12 +155,18 @@ def get_preset_samples() -> Dict[str, Any]:
             matched = [r for r in recs if int(r["label"]) == lbl]
             if matched:
                 pick = matched[0]
-                samples[key] = {"chapter": pick["chapter"], "source": pick.get("source_model", ""), "text": pick["text"]}
+                samples[key] = {
+                    "id": pick["id"],
+                    "chapter": pick["chapter"],
+                    "source": pick.get("source_model", ""),
+                    "text": pick["text"],
+                }
 
     if "ai_imitation" not in samples and ood_file.exists():
         ood_recs = read_jsonl(ood_file)
         if ood_recs:
             samples["ai_imitation"] = {
+                "id": ood_recs[0]["id"],
                 "chapter": ood_recs[0]["chapter"],
                 "source": "Gemini-OOD",
                 "text": ood_recs[0]["text"],
