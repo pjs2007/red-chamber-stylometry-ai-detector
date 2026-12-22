@@ -163,8 +163,8 @@ def _compute_critical_zone_stats(preds: List[Dict[str, Any]], critical_chapters:
                 "se": round(float(arr.std(ddof=1) / np.sqrt(len(vals))) if len(vals) > 1 else 0.0, 4),
             }
 
-    front_ch_means = [per_chapter[str(ch)]["mean"] for ch in sorted(critical_chapters) if ch <= 80 and str(ch) in per_chapter]
-    back_ch_means = [per_chapter[str(ch)]["mean"] for ch in sorted(critical_chapters) if ch > 80 and str(ch) in per_chapter]
+    front_ch_means = [float(np.mean(by_ch[ch])) for ch in sorted(critical_chapters) if ch <= 80 and by_ch.get(ch)]
+    back_ch_means = [float(np.mean(by_ch[ch])) for ch in sorted(critical_chapters) if ch > 80 and by_ch.get(ch)]
 
     chapter_level_test: Dict[str, Any] = {}
     if len(front_ch_means) >= 2 and len(back_ch_means) >= 2:

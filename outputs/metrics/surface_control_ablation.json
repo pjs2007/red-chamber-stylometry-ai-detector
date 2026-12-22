@@ -1,10 +1,12 @@
 {
   "n_test": 508,
+  "min_no_punct_chars": 298,
+  "equal_no_punct_len": 298,
   "modes": [
     "raw",
     "equal_350",
     "no_punct",
-    "equal_300_no_punct"
+    "equal_298_no_punct"
   ],
   "models": {
     "textcnn": {
@@ -26,7 +28,7 @@
         "ai_precision": 0.9777,
         "ai_recall": 1.0
       },
-      "equal_300_no_punct": {
+      "equal_298_no_punct": {
         "accuracy": 0.9075,
         "macro_f1": 0.9035,
         "ai_precision": 0.9777,

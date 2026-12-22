@@ -22,8 +22,8 @@ def _transform_text(text: str, mode: str) -> str:
         return text[:350]
     if mode == "no_punct":
         return PUNCT_RE.sub("", text)
-    if mode == "equal_300_no_punct":
-        return PUNCT_RE.sub("", text)[:300]
+    if mode == "equal_298_no_punct":
+        return PUNCT_RE.sub("", text)[:298]
     raise ValueError(f"Unknown ablation mode: {mode}")
 
 
@@ -59,8 +59,17 @@ def run_surface_control_ablation(
     metrics_dir = resolve_path(cfg["paths"]["metrics_dir"])
 
     test_rows = read_jsonl(proc_dir / "test.jsonl")
-    modes = ["raw", "equal_350", "no_punct", "equal_300_no_punct"]
-    report: Dict[str, Any] = {"n_test": len(test_rows), "modes": modes, "models": {}}
+    modes = ["raw", "equal_350", "no_punct", "equal_298_no_punct"]
+    no_punct_lens = [len(PUNCT_RE.sub("", r["text"])) for r in test_rows]
+    min_no_punct = min(no_punct_lens)
+    assert min_no_punct >= 298, f"Expected all cleaned no-punct test samples >= 298 chars, got {min_no_punct}"
+    report: Dict[str, Any] = {
+        "n_test": len(test_rows),
+        "min_no_punct_chars": min_no_punct,
+        "equal_no_punct_len": 298,
+        "modes": modes,
+        "models": {},
+    }
 
     for mkey in models:
         predictor = None

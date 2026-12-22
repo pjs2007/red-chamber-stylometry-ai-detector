@@ -61,23 +61,38 @@ class BatchScanManager:
         self._finished_at: float | None = None
 
     def _load_queue_items(self, chapter_start: int, chapter_end: int) -> List[Dict[str, Any]]:
+        """按请求章回区间完整构建扫描队列：盲测回优先取 test.jsonl（保留真实盲测 sample_id），其余章回自动由 novel_chunks.jsonl 补齐。"""
         proc_dir = resolve_path(self.engine.cfg["paths"]["processed_dir"])
         test_file = proc_dir / "test.jsonl"
         novel_file = resolve_path(self.engine.cfg["paths"]["novel_chunks"])
 
-        candidates: List[Dict[str, Any]] = []
+        by_chapter: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+
+        # 1. 优先装载盲测集原著段落（保证盲测回如 76–85 回严格保留盲测 ID 与历史回放一致性）
         if test_file.exists():
-            candidates = [
-                r
-                for r in read_jsonl(test_file)
-                if int(r["label"]) in (0, 1) and chapter_start <= int(r["chapter"]) <= chapter_end
-            ]
-        if not candidates and novel_file.exists():
-            candidates = [
-                r
-                for r in read_jsonl(novel_file)
-                if chapter_start <= int(r["chapter"]) <= chapter_end
-            ]
+            for r in read_jsonl(test_file):
+                ch = int(r["chapter"])
+                if int(r["label"]) in (0, 1) and chapter_start <= ch <= chapter_end:
+                    by_chapter[ch].append(r)
+
+        # 2. 对区间内未被 test.jsonl 覆盖的其余章回，从全书切分语料 novel_chunks.jsonl 自动补齐
+        missing_chapters = {
+            ch for ch in range(chapter_start, chapter_end + 1) if ch not in by_chapter
+        }
+        if missing_chapters and novel_file.exists():
+            for r in read_jsonl(novel_file):
+                ch = int(r["chapter"])
+                if ch in missing_chapters:
+                    rec = dict(r)
+                    rec.setdefault("label", 0 if ch <= 80 else 1)
+                    by_chapter[ch].append(rec)
+
+        candidates: List[Dict[str, Any]] = []
+        for ch in range(chapter_start, chapter_end + 1):
+            if ch in by_chapter:
+                ch_items = sorted(by_chapter[ch], key=lambda item: item["id"])
+                candidates.extend(ch_items)
+
         if not candidates:
             candidates = _build_builtin_demo_queue(chapter_start, chapter_end)
 

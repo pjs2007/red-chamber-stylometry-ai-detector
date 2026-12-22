@@ -299,9 +299,9 @@
           "delta_jump": 0.5617,
           "mann_whitney_u": 25.0,
           "mann_whitney_p": 0.003968253968253968,
-          "welch_t": 19.2439,
-          "welch_p": 3.060645782591728e-08,
-          "cohen_d": 12.171,
+          "welch_t": 19.2412,
+          "welch_p": 3.06020601634763e-08,
+          "cohen_d": 12.169,
           "significant_001": true
         }
       },
@@ -594,9 +594,9 @@
           "delta_jump": 0.8221,
           "mann_whitney_u": 25.0,
           "mann_whitney_p": 0.003968253968253968,
-          "welch_t": 52.7059,
-          "welch_p": 9.388819136180052e-12,
-          "cohen_d": 33.334,
+          "welch_t": 52.7278,
+          "welch_p": 9.355552623681469e-12,
+          "cohen_d": 33.348,
           "significant_001": true
         }
       },
@@ -884,14 +884,14 @@
           "granularity": "chapter_independent_primary",
           "n_front_chapters": 5,
           "n_back_chapters": 5,
-          "front_chapters_mean": 0.1156,
+          "front_chapters_mean": 0.1157,
           "back_chapters_mean": 0.8463,
           "delta_jump": 0.7307,
           "mann_whitney_u": 25.0,
           "mann_whitney_p": 0.003968253968253968,
-          "welch_t": 13.2236,
-          "welch_p": 1.0176022435737684e-05,
-          "cohen_d": 8.363,
+          "welch_t": 13.222,
+          "welch_p": 1.0177375534415069e-05,
+          "cohen_d": 8.362,
           "significant_001": true
         }
       },
@@ -1184,9 +1184,9 @@
           "delta_jump": 0.7388,
           "mann_whitney_u": 25.0,
           "mann_whitney_p": 0.003968253968253968,
-          "welch_t": 24.757,
-          "welch_p": 1.9760064491781643e-06,
-          "cohen_d": 15.658,
+          "welch_t": 24.7554,
+          "welch_p": 1.978004118488549e-06,
+          "cohen_d": 15.657,
           "significant_001": true
         }
       },

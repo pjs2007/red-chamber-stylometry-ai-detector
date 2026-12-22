@@ -175,10 +175,10 @@ class MultiModelEngine:
             self._mark_unloaded("qwen25_7b_lora", reason)
 
     def _resolve_verified_sample_id(self, cleaned_text: str, requested_sample_id: str | None) -> str | None:
-        """仅当文本与历史盲测样本严格一致时才允许命中历史回放缓存，杜绝修改后文本误用旧缓存。"""
-        if requested_sample_id:
+        """仅当文本与历史盲测样本严格一致时才允许命中历史回放缓存，杜绝修改后文本或伪造后缀 ID 误命中旧缓存。"""
+        if requested_sample_id and "__masked" not in requested_sample_id:
             expected = self.sample_id_to_clean_text.get(requested_sample_id)
-            if expected is None or expected == cleaned_text:
+            if expected is not None and expected == cleaned_text:
                 return requested_sample_id
         return self.clean_text_to_sample_id.get(cleaned_text)
 
