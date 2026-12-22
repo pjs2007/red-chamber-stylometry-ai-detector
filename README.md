@@ -1,45 +1,265 @@
-# 基于多尺度深度学习的古典文学文风断层盲测与 AI 仿写检测系统（以《红楼梦》为例）
+<div align="center">
 
-本项目面向古典文学文风辨析与 AI 生成文本鉴伪任务，构建了一套从**公版语料自动清洗 → 异源大模型批量仿写 → 严格按章回防泄漏划分 → 三量级深度学习模型与软融合集成对比 → 统计显著性检验、去人名消融与短文本压力测试 → FastAPI 微服务与 Streamlit 交互界面**的端到端全自动流水线。
+# 基于多尺度深度学习的《红楼梦》文风断层盲测与 AI 仿写检测系统
 
-## 核心实验成果（V3 最终纯净版，独立盲测集 n = 508，零泄漏、零标点伪特征）
+**Multi-Scale Deep Learning for Classical Chinese Stylometry Breakpoint Verification & LLM Imitation Detection**
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Transformers](https://img.shields.io/badge/Transformers-4.46%2B-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/docs/transformers)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.111%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.36%2B-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![Release](https://img.shields.io/badge/Weights-v1.0--weights-1B365D?style=flat-square&logo=github)](https://github.com/pjs2007/red-chamber-stylometry-ai-detector/releases/tag/v1.0-weights)
+
+</div>
+
+---
+
+## 项目简介
+
+本项目面向**古典文学作者文风辨析**与**大模型生成文本鉴伪**两大挑战，以《红楼梦》为实证对象，在严格按章回防泄漏隔离的条件下，同步验证两个核心问题：（1）第 80 回与第 81 回之间是否存在统计意义上的写作风格断层；（2）如何精准区分清代原著文本与当代大语言模型生成的“伪红楼梦”仿写段落（含训练未见的闭源模型 OOD 样本）。项目构建了跨越 3,000 倍参数量级的三模型基准（`TextCNN ~3M` / `MacBERT-Large 325M` / `Qwen2.5-7B-LoRA 7.15B`）与软融合集成框架，并落地为前后端解耦的 **FastAPI + Streamlit** 实时鉴伪与批量扫描系统。
+
+---
+
+## 系统演示
+
+系统采用前后端分离设计，提供 **单段实时鉴伪**、**可暂停/恢复的批量章节盲测扫描队列** 以及 **多尺度评估看板** 三个交互模块。下方为基于 V3 实测数据生成的第 76–85 回隐藏临界区逐回动态扫描演示：
+
+<div align="center">
+  <img src="docs/assets/critical_zone_scan_demo.gif" alt="第76-85回隐藏临界区动态扫描演示" width="90%" />
+</div>
+
+<!-- 录屏或截取本地 Streamlit 网页后，将图片保存至 docs/assets/ui_screenshot.png 并取消下行注释即可直接展示实机界面：
+<div align="center">
+  <img src="docs/assets/ui_screenshot.png" alt="Streamlit 实时交互界面实机截图" width="90%" />
+</div>
+-->
+
+| 交互模块 | 核心能力与技术特性 |
+| :--- | :--- |
+| **🔍 单段未知文本实时鉴伪** | 输入任意中文段落，并排输出 `TextCNN` / `MacBERT-Large` / `Qwen2.5-7B-LoRA` 与融合共识置信度柱状图；支持一键切换 **387 专名去人名消融对照**。 |
+| **📡 批量章节盲测扫描队列** | 后端基于 `threading.Event` 实现五态状态机（`IDLE / RUNNING / PAUSED / STOPPED / COMPLETED`），前端支持 **开始 / 暂停 / 继续 / 停止** 实时控制与每秒增量刷新偏移曲线。 |
+| **📊 评估看板与实时日志** | 内置结构化 JSONL 推理日志（Colab A100 已实测落盘 165 条，三模型联合在线推理均值约 **110 ms/段**），并直接集成全套 9 张 300-DPI 实验图表。 |
+
+<details>
+<summary>查看真实 A100 线上推理日志样例（节选自 <code>outputs/logs/inference_logs.jsonl</code>）</summary>
+
+```json
+{"timestamp": "2026-12-21 13:00:40.258", "request_type": "single", "model_version": "TextCNN (~3M)", "input_chars": 486, "mask_names": false, "latency_ms": 271.86, "pred_label": "前80回原著", "probs": [0.9972, 0.0028, 0.0], "runtime_mode": "a100_live"}
+{"timestamp": "2026-12-21 13:00:40.265", "request_type": "single", "model_version": "MacBERT-Large (325M)", "input_chars": 486, "mask_names": false, "latency_ms": 232.7, "pred_label": "前80回原著", "probs": [0.9963, 0.0033, 0.0005], "runtime_mode": "a100_live"}
+{"timestamp": "2026-12-21 13:00:40.267", "request_type": "single", "model_version": "Qwen2.5-7B-LoRA (7.6B)", "input_chars": 486, "mask_names": false, "latency_ms": 290.52, "pred_label": "前80回原著", "probs": [1.0, 0.0, 0.0], "runtime_mode": "a100_live"}
+```
+
+</details>
+
+---
+
+## 核心研究发现
+
+### 发现一：第 80 → 81 回存在极端显著的断崖式文风跃迁
+
+在训练阶段完全隐藏第 76–85 回（共 265 条盲测段落）的条件下，定义条件后 40 回文风倾向得分 $S = P_1 / (P_0 + P_1)$。跨越 3,000 倍参数量级的全部模型在第 80 回与第 81 回边界处同步发生近乎垂直的跃迁，单侧 Mann-Whitney U 检验与 Cohen's $d$ 效应量均达到极显著水平：
+
+<div align="center">
+  <img src="outputs/figures/05_critical_zone_drift_76_85.png" alt="第76-85回隐藏临界区文风断层跃迁曲线" width="88%" />
+</div>
+
+| 模型 | 第 76–80 回均值 $S$ | 第 81–85 回均值 $S$ | 净跃迁 $\Delta S$ | Mann-Whitney $p$ 值 | 效应量 Cohen's $d$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| TextCNN (~3M) | 0.0701 | 0.6274 | +0.5573 | $5.52 \times 10^{-28}$ | 3.08 |
+| MacBERT-Large V3 (325M) | 0.0422 | 0.8669 | **+0.8247** | $3.30 \times 10^{-28}$ | 4.09 |
+| Qwen2.5-7B-LoRA (7.6B) | 0.1181 | 0.8455 | +0.7274 | $3.22 \times 10^{-25}$ | 2.74 |
+| **三模型软融合集成** | **0.0837** | **0.8211** | **+0.7374** | **$2.10 \times 10^{-28}$** | **4.32** |
+
+> **细节洞察**：第 78 回在 `Qwen2.5-7B-LoRA` 上呈现短暂局部小峰、第 79 回立即回落——核对原著可知，第 78 回包含长达千余字的《芙蓉女儿诔》与《姽婳词》骈体韵文，印证了模型对文体切换的高度敏感性。
+
+---
+
+### 发现二：全书 1–120 回零偷看 5 折扫描，独立复现红学公案——精准定位「第 67 回」
+
+为排除单次留出抽样的偶然性，本项目使用 `MacBERT-Large` 执行了**严格零窥探分层 5 折交叉验证**（每折留出 24 个测试回，连早停验证均完全隔离），拼接出全书 1–120 回无泄漏 OOF 文风全景曲线：
+
+<div align="center">
+  <img src="outputs/figures/08_all120_chapters_5fold_drift.png" alt="全书120回5折无泄漏文风演变全景图" width="90%" />
+</div>
+
+- **零先验独立“抓包”第 67 回**：训练时 1–80 回全部标为类别 `0` 且模型从未接触红学文献，但在前 80 回一片贴近 `0` 的低谷中，**唯独第 67 回（20 段均值 $S = 0.9639$）孤峰突起**（紧邻的第 66 回仅 `0.0070`、第 68 回仅 `0.1820`），且在 V1、V2 两次独立实验中 100% 稳定复现。
+- **与百年红学版本考据严丝合缝**：早期最权威的脂砚斋抄本（如庚辰本）原本缺失第 64、67 回；现行公版 120 回通行本（程高本系统）中的**第 67 回正是后人补写改写痕迹最重的一回**。
+- **原文与 5 大语言风格指纹定量实锤**（原始去重语料每万字频次统计）：
+
+| 语言风格指纹词 | 前 80 回（不含 67 回，54.5 万字） | **第 67 回（AI 揪出尖峰，8,895 字）** | 后 40 回续书（26.3 万字） |
+| :--- | :---: | :---: | :---: |
+| **“笑道”**（前 80 回招牌对话引语） | **38.54 次** | **10.12 次（骤降 74%）** | **7.86 次** |
+| **“说道”**（平铺直叙对话引语） | 9.57 次 | **21.36 次（翻倍）** | 15.26 次 |
+| **“便道”**（后 40 回高频习惯语） | 0.33 次 | **4.50 次（暴涨 13.6×）** | 3.00 次（9.1×） |
+| **“且说 / 却说 / 不提”**（话本转场套话） | 2.53 次 | **13.50 次（暴涨 5.3×）** | 4.94 次（2.0×） |
+| **“暂且不表” / “俗话说”** | **0 次（54.5 万字全无）** | **各出现 1 次** | 各出现 1 次 |
+
+---
+
+### 发现三：去人名消融稳健性与 Data-Centric AI 伪特征排查闭环（V1 → V2 → V3）
+
+- **去人名消融坐实“学文风而非背人名”**：基于 387 个手工校验红楼专名与字号别称词表，将盲测集 7,004 处人名按词长倒序统一替换为中性词 `某人` 后，三模型软融合集成 Macro-F1 仍达 **94.91%（仅微降 -1.44%）**。
+- **主动排雷堵死格式捷径**：V1 初版中 `TextCNN` 在未见闭源 Gemini OOD 上出现异常 100% 检出率，经法医级排查定位出旧电子书全角点号 `．`（`U+FF0E`）漏映射、原著引号 72–77% 未闭合及 143 条 `Yi-1.5` 尾注/复读脏样本；V2 全部修复清零（引号未闭合率均降至 **0.0%**），V3 再通过**仅限训练集内部的后 40 回 50% 句级滑窗平衡**与 **MacBERT 全序列 Masked Mean+Max 双池化改造**，推动 MacBERT-Large 从 90.42% 跃升至 **95.55%**。
+
+---
+
+## 实验结果
+
+在完全独立的 **508 条盲测集**（方案 A 按章回隔离：第 76–85 回临界区 265 条 + 全域随机 13 回 243 条，跨集章回/文本重复率 0%）及 **30 条未见闭源模型（Gemini-OOD）盲测集**上，V3 最终评估结果如下：
 
 | 模型 | 参数量 | Accuracy | Macro-P | Macro-R | Macro-F1 | Macro-AUC | 去人名消融 F1 | 闭源 OOD 检出 (n=30) | 单条耗时 (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **TextCNN** | 2.37M | 90.75% | 92.66% | 89.92% | 90.22% | 0.9933 | 87.75% (-2.47%) | 93.3% | **0.20** |
 | **MacBERT-Large (V3 双池化)** | 325.5M | 95.67% | 95.79% | 95.42% | 95.55% | 0.9937 | 93.25% (-2.30%) | **100.0%** | 3.25 |
 | **Qwen2.5-7B-LoRA** | 7.15B (训 1.13%) | 95.08% | 95.02% | 94.92% | 94.96% | 0.9934 | 91.51% (-3.45%) | **100.0%** | 49.43 |
-| **三模型软融合集成** | 集成 | **96.46%** | **96.76%** | **96.16%** | **96.35%** | **0.9980** | **94.91% (-1.44%)** | **100.0%** | 52.89 |
+| **三模型软融合集成** (`0.15/0.35/0.50`) | 集成 | **96.46%** | **96.76%** | **96.16%** | **96.35%** | **0.9980** | **94.91% (-1.44%)** | **100.0%** | 52.89 |
 
-### 五大核心发现
-1. **第 80 → 81 回文风断层统计铁证**：在完全隐藏第 76–85 回的条件下，三模型及集成在第 80/81 回边界均出现极端显著跃迁（集成 $\Delta S = +0.7374$，Mann-Whitney U $p = 2.10 \times 10^{-28}$，Cohen's $d = 4.32$；MacBERT-Large $\Delta S = +0.8247$，$d = 4.09$）。
-2. **AI 独立复现百年红学考据**：MacBERT-Large 严格零窥探分层 5 折交叉验证扫描全书 1–120 回，在 1–80 回普遍紧贴 0 值的情况下，唯独精准捕获红学界公认程高补写痕迹最重的 **第 67 回（得分 ≈ 0.96）**。
-3. **去人名消融验证**：使用 387 个专有人名及高频别称词表按词长倒序替换为自然中性词 `某人`（共替换 7,004 次）后，三模型集成 Macro-F1 仍高达 **94.91%**（仅降 -1.44%），证明判别依据为隐性语言风格而非人物剧情分布。
-4. **Data-Centric AI 伪特征排查闭环（V1 → V2 → V3）**：主动排查修复旧版电子书 `U+FF0E` 全角实心点句号丢失、混合引号未闭合与 143 条 AI 脏样本，并引入训练集后 40 回 50% 句级滑窗平衡与 MacBERT Mean+Max 双池化，推动 MacBERT-Large 从 90.42% 跃升至 95.55%。
-5. **短文本截断压力测试揭示架构机理**：在 100–300 字硬截断短句上，双向全序列双池化 `MacBERT-Large`（79.8% → 92.5%）显著优于单向末位 Token 池化的 `Qwen2.5-7B-LoRA`（55.3% → 63.4%），而在完整段落两者高度互补，融合集成达到 96.35% 巅峰。
+> **关键子集表现**：在代表全书早中晚期的 13 个全域随机盲测回上，三模型软融合集成达到 **97.94% 准确率 / 97.87% Macro-F1 / 0.9996 Macro-AUC**；后 40 回单模型召回率最高为 `Qwen2.5-7B-LoRA`（**90.9%**），与 `MacBERT-Large V3`（**89.6%**）高度互补。
 
-## 核心可视化结果
+<details>
+<summary>展开查看完整评估图表集（性能对比 · 混淆矩阵 · ROC/AUC · 去人名消融 · OOD 泛化 · 短文本压力测试）</summary>
 
-| 第 76–85 回隐藏临界区文风断层跃迁 | 全书 1–120 回严格零偷看 5 折扫描（独立定位第 67 回） |
+| 多尺度性能与延迟权衡 | 数据集字数对齐与方案 A 划分 |
 | :---: | :---: |
-| ![第76-85回临界区断层](outputs/figures/05_critical_zone_drift_76_85.png) | ![全书120回5折全景图](outputs/figures/08_all120_chapters_5fold_drift.png) |
+| ![模型指标与延迟对比](outputs/figures/02_model_metrics_comparison.png) | ![数据集字数分布与划分](outputs/figures/01_dataset_length_distribution.png) |
 
-## 快速复现与部署
+| 3×3 归一化混淆矩阵 | 多分类 One-vs-Rest ROC 曲线 |
+| :---: | :---: |
+| ![混淆矩阵](outputs/figures/03_confusion_matrices.png) | ![ROC曲线](outputs/figures/04_roc_curves_ovr.png) |
 
-### 云端全流程复现（Google Colab A100）
-按顺序运行 `colab/` 目录下的三个 Notebook 即可一键复现全部数据构建、三模型训练、9 张高清图表与在线演示系统：
-1. `colab/01_data_pipeline_a100.ipynb`：公版 120 回自动下载清洗 + 异源模型（`GLM-4-9B-0414` + `Yi-1.5-9B-Chat`）批量生成 + 方案 A 防泄漏划分与质检
-2. `colab/02_train_eval_a100.ipynb`：一键训练 TextCNN / MacBERT-Large (V3 双池化) / Qwen2.5-7B-LoRA + 全套 9 张科研图表、短文本压力测试与 5 折全书扫描
-3. `colab/03_deploy_demo_a100.ipynb`：Colab A100 一键启动 FastAPI + Streamlit 并暴露公网演示链接
+| 387 专名去人名消融对比 | 闭源 Gemini 跨模型 OOD 盲测 |
+| :---: | :---: |
+| ![去人名消融](outputs/figures/06_name_masking_ablation.png) | ![OOD跨模型检测](outputs/figures/07_ood_cross_model_detection.png) |
 
-> **预训练/微调权重获取**：
-> - 轻量 `TextCNN` 权重（9.04 MB）、全部清洗数据集、评估预测 JSON、实测推理日志及 9 张高清科研图已直接内置于本仓库；
-> - 大体积 V3 权重已托管于本项目 **[GitHub Releases (`v1.0-weights`)](https://github.com/pjs2007/red-chamber-stylometry-ai-detector/releases/tag/v1.0-weights)**，下载后按路径放入本地目录即可直接加载：
->   - `model_v3.pt`（1.24 GB）→ `checkpoints/macbert_large/model_v3.pt`
->   - `adapter_model.safetensors`（308 MB）→ `checkpoints/qwen25_7b_lora/adapter_model.safetensors`
+**短文本极限截断压力测试（100 / 200 / 300 / 500 字）**：
 
-### 本地运行（Windows 混合推理 / 离线演示模式）
+![短文本压力测试](outputs/figures/09_short_text_robustness.png)
+
+</details>
+
+---
+
+## 系统架构图
+
+```mermaid
+flowchart TD
+    subgraph S1["1. 合规数据工程与去伪清洗 (src/data)"]
+        D1["公版 120 回《红楼梦》<br/>自动拉取与章回校验"] --> C1["统一去伪清洗器 clean_utils.py<br/>U+FF0E 句号修复 · 引号闭合 · 单段对齐"]
+        D2["异源开源大模型批量仿写<br/>GLM-4-9B (60%) + Yi-1.5-9B (40%)"] --> C2["脏样本过滤 (剔除 143 条)<br/>& 10-gram 防抄袭校验"]
+        C2 --> C1
+        C1 --> SP["方案 A 按章回防泄漏划分<br/>82回训练(后40回滑窗平衡) / 15回验证 / 23回盲测"]
+        D3["闭源 Gemini-OOD (n=30)<br/>+ 387 专名去人名词表"] --> SP
+    end
+
+    subgraph S2["2. 多尺度模型训练 (Colab A100 · src/models)"]
+        SP --> M1["TextCNN (~2.37M)<br/>多尺度 1D-CNN · 0.20 ms"]
+        SP --> M2["MacBERT-Large V3 (325.5M)<br/>Masked Mean+Max 双池化 · 3.25 ms"]
+        SP --> M3["Qwen2.5-7B-LoRA (7.15B)<br/>r=32, α=64 (训 1.13%) · 49.43 ms"]
+    end
+
+    subgraph S3["3. 盲测评估与统计验证 (src/evaluation)"]
+        M1 & M2 & M3 --> ENS["三模型软融合集成<br/>0.15·CNN + 0.35·MacBERT + 0.50·Qwen"]
+        ENS --> EV["Acc / Macro-F1 / 混淆矩阵 / ROC-AUC<br/>临界区 Mann-Whitney U · 5折全书扫描 · 短文本压测"]
+    end
+
+    subgraph S4["4. 微服务部署与交互界面 (backend & frontend)"]
+        ENS --> API["FastAPI 微服务 (backend/main.py)<br/>/api/v1/predict · /scan/{start,pause,resume,stop}"]
+        API --> LOG["线程安全 JSONL 日志<br/>(outputs/logs/inference_logs.jsonl)"]
+        API <--> UI["Streamlit 可视化界面 (frontend/app.py)<br/>单段实时鉴伪 · 四按钮动态扫描 · 评估看板"]
+    end
+```
+
+---
+
+## 快速开始
+
+### 一键在 Google Colab (A100) 复现全流程
+
+按顺序运行以下三个 Notebook 即可一键完成数据构建、三模型训练评估与公网演示部署（注：仓库为私有状态时需在 Colab 中授权对应 GitHub 账号访问）：
+
+| 阶段 | Notebook | 核心功能 | 一键打开 |
+| :---: | :--- | :--- | :---: |
+| **阶段 1** | `colab/01_data_pipeline_a100.ipynb` | 公版原著清洗 + GLM-4/Yi-1.5 异源生成 + 方案 A 划分 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/01_data_pipeline_a100.ipynb) |
+| **阶段 2** | `colab/02_train_eval_a100.ipynb` | 三尺度模型训练 + 9 张科研图 + 5 折全书扫描 + 压力测试 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/02_train_eval_a100.ipynb) |
+| **阶段 3** | `colab/03_deploy_demo_a100.ipynb` | A100 加载全部三模型启动 FastAPI + Streamlit 公网演示 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/03_deploy_demo_a100.ipynb) |
+
+### 下载训练好的 V3 模型权重
+
+轻量 `TextCNN` 权重（9.04 MB）已直接内置仓库；两个大体积 V3 模型权重托管于 **[GitHub Releases (`v1.0-weights`)](https://github.com/pjs2007/red-chamber-stylometry-ai-detector/releases/tag/v1.0-weights)**，下载后放入对应路径即可：
+
+| 权重文件 | 大小 | 对应模型 | 放置路径 |
+| :--- | :---: | :--- | :--- |
+| `model_v3.pt` | 1.24 GB | MacBERT-Large V3 双池化 | `checkpoints/macbert_large/model_v3.pt` |
+| `adapter_model.safetensors` | 308 MB | Qwen2.5-7B-LoRA (r=32) | `checkpoints/qwen25_7b_lora/adapter_model.safetensors` |
+
+### 本地部署运行
+
 ```bash
+# 1. 克隆仓库并安装依赖
+git clone https://github.com/pjs2007/red-chamber-stylometry-ai-detector.git
+cd red-chamber-stylometry-ai-detector
 pip install -r requirements.txt
+
+# 2. Windows 一键启动 FastAPI + Streamlit
 start_local.bat
 ```
+
+Linux / macOS 或手动双终端启动：
+
+```bash
+# 终端 1：启动 FastAPI 后端（默认端口 8000，支持 a100_live / local_hybrid / demo_replay）
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+
+# 终端 2：启动 Streamlit 前端（默认端口 8501）
+python -m streamlit run frontend/app.py --server.port 8501
+```
+
+---
+
+## 项目目录结构
+
+```text
+red-chamber-stylometry-ai-detector/
+├── backend/                          # FastAPI 微服务层
+│   ├── main.py                       # 统一推理与批量扫描控制 API 入口
+│   ├── engine.py                     # 多模型加载、软融合共识与三级容错引擎
+│   ├── scan_manager.py               # 线程安全异步扫描状态机 (开始/暂停/继续/停止)
+│   └── logger.py                     # 结构化 JSONL 推理日志记录器
+├── frontend/
+│   └── app.py                        # Streamlit 三页签可视化交互前端
+├── src/
+│   ├── data/                         # 公版下载、章回解析、去伪清洗、异源 AI 生成与方案 A 划分
+│   ├── models/                       # TextCNN (含超参对照)、MacBERT-Large V3 双池化、Qwen2.5-7B-LoRA
+│   ├── evaluation/                   # 综合指标/统计检验/9图绘制与 100–500 字短文本压力测试
+│   └── utils.py                      # 配置读取与通用工具
+├── colab/                            # 3 个 Colab A100 断点续跑一键复现 Notebook
+│   ├── 01_data_pipeline_a100.ipynb
+│   ├── 02_train_eval_a100.ipynb
+│   └── 03_deploy_demo_a100.ipynb
+├── configs/
+│   └── config.yaml                   # 全局路径、划分种子与模型超参数配置
+├── checkpoints/                      # TextCNN 轻量权重及 MacBERT/Qwen 配置元数据（大权重见 Releases）
+├── data/
+│   ├── raw/                          # 公版 120 回原著纯文本
+│   ├── lexicons/                     # 387 词条《红楼梦》专名及别称去人名词表
+│   ├── ood/                          # 30 条未见闭源模型 (Gemini-OOD) 仿写盲测集
+│   └── processed/                    # 方案 A 防泄漏划分后的 train/val/test/test_masked 语料
+├── outputs/
+│   ├── figures/                      # 全部 9 张 300-DPI 高清实验图表
+│   ├── metrics/                      # 评估指标汇总 JSON/MD、预测结果与 5 折全书扫描数据
+│   └── logs/                         # A100 实机落盘的 165 条 JSONL 推理日志
+├── docs/assets/                      # README 演示动图与静态素材
+├── requirements.txt                  # 本地部署依赖
+├── requirements_colab.txt            # Colab A100 训练依赖
+└── start_local.bat                   # Windows 一键启动脚本
+```
+
+---
+
+## 研究局限性与未来工作
+
+1. **自回归大模型短文本截断衰减与自适应集成**：在 100–300 字硬截断压力测试中，双向全序列双池化 `MacBERT-Large V3` 保持了极强韧性（79.82% → 92.54%），而单向因果架构 `Qwen2.5-7B-LoRA` 因默认仅取末位单 Token 池化跌至 55.33% → 63.38%。未来将引入多长度截断训练与全序列注意力池化，并在线上推理层实现**长度自适应动态集成权重**。
+2. **人机混写与多轮对抗改写检测**：当前 AI 样本覆盖 GLM-4、Yi-1.5 与闭源 Gemini 的整段生成；面对“人工精修润色 + 多轮风格对抗”的混合段落，未来需引入对抗微调并将分类粒度由段落级细化为**句子级 AI 占比定位**。
+3. **古籍领域预训练迁移与字词级可解释性**：可进一步引入 `GuwenBERT` / `SikuRoBERTa` 等古籍专用底座跨作品验证（如《水浒传》《金瓶梅》），并在前端界面结合 Integrated Gradients 或注意力热力图，直观高亮触发判定的具体虚词与句法片段。
+4. **端侧 4-bit 量化轻量化部署**：对合并后的 `Qwen2.5-7B-LoRA` 权重执行 GGUF Q4_K_M / AWQ 4-bit 量化，使全部三模型均可在消费级笔记本上纯离线实时运行。
