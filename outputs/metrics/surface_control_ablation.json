@@ -1,0 +1,37 @@
+{
+  "n_test": 508,
+  "modes": [
+    "raw",
+    "equal_350",
+    "no_punct",
+    "equal_300_no_punct"
+  ],
+  "models": {
+    "textcnn": {
+      "raw": {
+        "accuracy": 0.9075,
+        "macro_f1": 0.9022,
+        "ai_precision": 0.9887,
+        "ai_recall": 1.0
+      },
+      "equal_350": {
+        "accuracy": 0.8957,
+        "macro_f1": 0.8891,
+        "ai_precision": 0.9943,
+        "ai_recall": 1.0
+      },
+      "no_punct": {
+        "accuracy": 0.9134,
+        "macro_f1": 0.9093,
+        "ai_precision": 0.9777,
+        "ai_recall": 1.0
+      },
+      "equal_300_no_punct": {
+        "accuracy": 0.9075,
+        "macro_f1": 0.9035,
+        "ai_precision": 0.9777,
+        "ai_recall": 1.0
+      }
+    }
+  }
+}
