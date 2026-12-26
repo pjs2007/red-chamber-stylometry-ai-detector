@@ -184,7 +184,8 @@ flowchart TD
 | :---: | :--- | :--- | :---: |
 | **阶段 1** | `colab/01_data_pipeline_a100.ipynb` | 公版原著清洗 + GLM-4/Yi-1.5 异源生成 + 方案 A 划分 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/01_data_pipeline_a100.ipynb) |
 | **阶段 2** | `colab/02_train_eval_a100.ipynb` | 三尺度模型训练 + 9 张科研图 + 5 折全书扫描 + 压力测试 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/02_train_eval_a100.ipynb) |
-| **阶段 3** | `colab/03_deploy_demo_a100.ipynb` | A100 加载全部三模型启动 FastAPI + Streamlit 公网演示 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/03_deploy_demo_a100.ipynb) |
+| **阶段 3** | `colab/03_deploy_demo_a100.ipynb` | A100 加载全部三模型启动 FastAPI + Streamlit 个人演示录屏 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/03_deploy_demo_a100.ipynb) |
+| **阶段 4** | `colab/04_classroom_demo_high_concurrency_a100.ipynb` | **全班高并发课堂互动版**（GPU 锁 + LRU 缓存 + 多用户会话隔离 + 30 并发压测 + 扫码二维码） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pjs2007/red-chamber-stylometry-ai-detector/blob/main/colab/04_classroom_demo_high_concurrency_a100.ipynb) |
 
 ### 下载训练好的 V3 模型权重
 
@@ -235,10 +236,11 @@ red-chamber-stylometry-ai-detector/
 │   ├── models/                       # TextCNN (含超参对照)、MacBERT-Large V3 双池化、Qwen2.5-7B-LoRA
 │   ├── evaluation/                   # 综合指标/章回级检验/9图绘制、短文本压测与等长去标点对照
 │   └── utils.py                      # 配置读取与通用工具
-├── colab/                            # 3 个 Colab A100 断点续跑一键复现 Notebook
+├── colab/                            # 4 个 Colab A100 断点续跑与高并发课堂互动 Notebook
 │   ├── 01_data_pipeline_a100.ipynb
 │   ├── 02_train_eval_a100.ipynb
-│   └── 03_deploy_demo_a100.ipynb
+│   ├── 03_deploy_demo_a100.ipynb
+│   └── 04_classroom_demo_high_concurrency_a100.ipynb
 ├── configs/
 │   └── config.yaml                   # 全局路径、划分种子与模型超参数配置
 ├── checkpoints/                      # TextCNN 轻量权重及 MacBERT/Qwen 配置元数据（大权重见 Releases）

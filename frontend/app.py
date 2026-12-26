@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import time
+import uuid
 from typing import Any, Dict, List
 
 import pandas as pd
@@ -74,13 +75,39 @@ def api_get(base_url: str, path: str, params: Dict[str, Any] | None = None, time
         return None
 
 
-def api_post(base_url: str, path: str, payload: Dict[str, Any] | None = None, timeout: float = 60.0) -> Dict[str, Any] | None:
+def api_post(
+    base_url: str,
+    path: str,
+    payload: Dict[str, Any] | None = None,
+    params: Dict[str, Any] | None = None,
+    timeout: float = 60.0,
+) -> Dict[str, Any] | None:
     try:
-        r = requests.post(f"{base_url}{path}", json=payload or {}, timeout=timeout)
+        r = requests.post(f"{base_url}{path}", json=payload or {}, params=params, timeout=timeout)
+        if r.status_code == 429:
+            detail = r.json().get("detail", "当前访问人数较多，请稍候 2 秒再试。")
+            st.warning(f"⏳ {detail}")
+            return None
         r.raise_for_status()
         return r.json()
     except Exception as exc:
         st.error(f"后端接口调用失败 ({path})：{exc}")
+        return None
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_api_get(base_url: str, path: str) -> Dict[str, Any] | None:
+    """对静态样例与离线评估 JSON 启用内存缓存，防止全班高并发打开页面时反复冲击后端。"""
+    return api_get(base_url, path, timeout=10.0)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def cached_figure_bytes(base_url: str, fname: str) -> bytes | None:
+    try:
+        r = requests.get(f"{base_url}/api/v1/figures/{fname}", timeout=10.0)
+        r.raise_for_status()
+        return r.content
+    except Exception:
         return None
 
 
@@ -178,9 +205,14 @@ with st.sidebar:
     ).rstrip("/")
     st.session_state["api_url"] = api_url
 
+    if "session_id" not in st.session_state:
+        st.session_state["session_id"] = uuid.uuid4().hex[:10]
+    session_id = st.session_state["session_id"]
+
     health = api_get(api_url, "/health", timeout=4.0)
     if health:
         st.success(f"后端在线 ｜ 模式：`{health['runtime_mode']}`")
+        st.caption(f"独立会话 ID：`{session_id}`（多人同时体验互不干扰）")
         st.markdown("**已挂载模型状态：**")
         status_label = {
             "live": "实时推理可用",
@@ -228,7 +260,7 @@ with tab1:
     if "preset_sample_text" not in st.session_state:
         st.session_state["preset_sample_text"] = ""
 
-    preset_data = api_get(api_url, "/api/v1/samples", timeout=5.0) or {}
+    preset_data = cached_api_get(api_url, "/api/v1/samples") or {}
     presets = preset_data.get("samples", {})
 
     bcol1, bcol2, bcol3, bcol4 = st.columns([1.2, 1.2, 1.2, 1.8])
@@ -289,15 +321,16 @@ with tab1:
             f"{MODEL_TITLES.get(k, k)} ({w*100:.0f}%)" for k, w in eff_w.items()
         )
 
+        cache_tag = " ｜ ⚡ 并发缓存命中" if res.get("cache_hit") else ""
         if pmode == "live_inference":
-            st.success(f"🟢 **实时模型推理模式** ｜ 当前参与融合的模型及归一化权重：{weight_desc}")
+            st.success(f"🟢 **实时模型推理模式** ｜ 当前参与融合的模型及归一化权重：{weight_desc}{cache_tag}")
         elif pmode == "historical_replay":
-            st.info(f"🔵 **历史实验回放模式**（本结果来自 A100 独立盲测真实预测记录，非本机实时推理）｜ 融合权重：{weight_desc}")
+            st.info(f"🔵 **历史实验回放模式**（本结果来自 A100 独立盲测真实预测记录，非本机实时推理）｜ 融合权重：{weight_desc}{cache_tag}")
         elif pmode == "hybrid_live_and_replay":
             live_names = "、".join(MODEL_TITLES.get(k, k) for k in res.get("live_models", []))
             replay_names = "、".join(MODEL_TITLES.get(k, k) for k in res.get("replay_models", []))
             st.info(
-                f"🟡 **实时推理 + 历史实验回放混合展示** ｜ 实时推理：`{live_names}`；历史盲测回放：`{replay_names}` ｜ 融合权重：{weight_desc}"
+                f"🟡 **实时推理 + 历史实验回放混合展示** ｜ 实时推理：`{live_names}`；历史盲测回放：`{replay_names}` ｜ 融合权重：{weight_desc}{cache_tag}"
             )
         else:
             st.error("⚪ **当前无可用模型**：自由文本需要至少加载一个本地权重（如 TextCNN / MacBERT）；或点击上方预设盲测样例查看真实历史实验回放。")
@@ -350,20 +383,21 @@ with tab2:
                     "chapter_end": ch_range[1],
                     "mask_names": scan_mask,
                     "step_delay_s": step_delay,
+                    "session_id": session_id,
                 },
             )
     with ctrl2:
         if st.button("⏸️ 暂停", use_container_width=True):
-            api_post(api_url, "/api/v1/scan/pause")
+            api_post(api_url, "/api/v1/scan/pause", params={"session_id": session_id})
     with ctrl3:
         if st.button("⏯️ 继续", use_container_width=True):
-            api_post(api_url, "/api/v1/scan/resume")
+            api_post(api_url, "/api/v1/scan/resume", params={"session_id": session_id})
     with ctrl4:
         if st.button("⏹️ 停止", use_container_width=True):
-            api_post(api_url, "/api/v1/scan/stop")
+            api_post(api_url, "/api/v1/scan/stop", params={"session_id": session_id})
 
     def _render_live_scan_panel() -> None:
-        status = api_get(api_url, "/api/v1/scan/status", timeout=4.0)
+        status = api_get(api_url, "/api/v1/scan/status", params={"session_id": session_id}, timeout=4.0)
         logs_resp = api_get(api_url, "/api/v1/logs", params={"limit": 25}, timeout=4.0)
 
         if not status:
@@ -397,9 +431,9 @@ with tab2:
         else:
             st.caption("暂无推理日志。执行一次单段鉴伪或点击上方“开始扫描”后将实时记录。")
 
-    # 使用 st.fragment 实现每秒平滑增量刷新（兼容 Streamlit >= 1.37）
+    # 使用 st.fragment 实现平滑增量刷新（1.5s 间隔兼顾全班高并发稳定性）
     if hasattr(st, "fragment"):
-        @st.fragment(run_every=1.0)
+        @st.fragment(run_every=1.5)
         def _live_scan_fragment() -> None:
             _render_live_scan_panel()
 
@@ -412,7 +446,7 @@ with tab2:
 # ==================== Tab 3: 多尺度实验评估看板 ====================
 with tab3:
     st.subheader("独立盲测集评估指标、统计显著性检验与科研图表总览")
-    metrics_payload = api_get(api_url, "/api/v1/metrics", timeout=8.0)
+    metrics_payload = cached_api_get(api_url, "/api/v1/metrics")
 
     if not metrics_payload or not metrics_payload.get("has_evaluation"):
         st.info("尚未检测到完整的离线评估结果。请先在 Colab A100 运行 `02_train_eval_a100.ipynb`，图表与指标表将自动展示于此。")
@@ -451,9 +485,8 @@ with tab3:
                 cols = st.columns(2)
                 for col, fname in zip(cols, figs[idx : idx + 2]):
                     with col:
-                        try:
-                            img_resp = requests.get(f"{api_url}/api/v1/figures/{fname}", timeout=10.0)
-                            img_resp.raise_for_status()
-                            st.image(img_resp.content, caption=fname, use_container_width=True)
-                        except Exception:
+                        img_bytes = cached_figure_bytes(api_url, fname)
+                        if img_bytes:
+                            st.image(img_bytes, caption=fname, use_container_width=True)
+                        else:
                             st.warning(f"无法加载图表：{fname}")

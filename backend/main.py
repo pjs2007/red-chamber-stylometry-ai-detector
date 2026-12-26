@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from backend.engine import MultiModelEngine
+from backend.engine import MultiModelEngine, ServerBusyError
 from backend.logger import InferenceLogger
 from src.utils import load_config, read_jsonl, resolve_path
 from backend.scan_manager import BatchScanManager
@@ -21,6 +21,8 @@ cfg = load_config()
 engine = MultiModelEngine()
 logger = InferenceLogger(resolve_path(cfg["paths"]["logs_dir"]) / "inference_logs.jsonl")
 scan_manager = BatchScanManager(engine=engine, logger=logger)
+_METRICS_CACHE: Dict[str, Any] | None = None
+_SAMPLES_CACHE: Dict[str, Any] | None = None
 
 app = FastAPI(
     title="红楼梦多尺度文风断层盲测与 AI 仿写检测 API",
@@ -38,9 +40,9 @@ app.add_middleware(
 
 
 class PredictRequest(BaseModel):
-    text: str = Field(..., min_length=15, description="待鉴伪的中文文本段落")
+    text: str = Field(..., min_length=15, max_length=5000, description="待鉴伪的中文文本段落（15–5000 字）")
     mask_names: bool = Field(default=False, description="是否开启去人名消融（统一替换为“某人”）")
-    sample_id: str | None = Field(default=None, description="可选：盲测样例 ID（用于未加载大模型时精确匹配历史实验回放）")
+    sample_id: str | None = Field(default=None, max_length=80, description="可选：盲测样例 ID（用于未加载大模型时精确匹配历史实验回放）")
 
 
 class ScanStartRequest(BaseModel):
@@ -48,31 +50,40 @@ class ScanStartRequest(BaseModel):
     chapter_end: int = Field(default=85, ge=1, le=120)
     mask_names: bool = Field(default=False)
     step_delay_s: float = Field(default=0.12, ge=0.0, le=2.0)
+    session_id: str = Field(default="default", max_length=64, description="独立浏览会话 ID，支持多用户隔离扫描")
 
 
 @app.get("/health")
 def health() -> Dict[str, Any]:
-    return engine.health_info()
+    info = engine.health_info()
+    info["scan_sessions"] = scan_manager.stats()
+    return info
 
 
 @app.post("/api/v1/predict")
 def predict_single(req: PredictRequest) -> Dict[str, Any]:
-    res = engine.predict_all(text=req.text, mask_names=req.mask_names, sample_id=req.sample_id)
-    for mkey, mres in res["models"].items():
-        if not mres.get("available") or mres.get("probs") is None:
-            continue
-        logger.record(
-            request_type="single_replay" if mres["source"] == "cached_blind_test" else "single",
-            model_version=mres["display_name"],
-            input_chars=res["cleaned_chars"],
-            latency_ms=mres["latency_ms"],
-            pred_label=mres["pred_label"],
-            probs=mres["probs"],
-            mask_names=req.mask_names,
-            mask_count=res["mask_count"],
-            sample_id=mres.get("matched_sample_id") or req.sample_id,
-            runtime_mode=f"{res['runtime_mode']}:{mres['source']}",
-        )
+    try:
+        res = engine.predict_all(text=req.text, mask_names=req.mask_names, sample_id=req.sample_id)
+    except ServerBusyError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+
+    # LRU 缓存命中的高并发重复请求不再重复写磁盘，减轻高并发 I/O 压力
+    if not res.get("cache_hit", False):
+        for mkey, mres in res["models"].items():
+            if not mres.get("available") or mres.get("probs") is None:
+                continue
+            logger.record(
+                request_type="single_replay" if mres["source"] == "cached_blind_test" else "single",
+                model_version=mres["display_name"],
+                input_chars=res["cleaned_chars"],
+                latency_ms=mres["latency_ms"],
+                pred_label=mres["pred_label"],
+                probs=mres["probs"],
+                mask_names=req.mask_names,
+                mask_count=res["mask_count"],
+                sample_id=mres.get("matched_sample_id") or req.sample_id,
+                runtime_mode=f"{res['runtime_mode']}:{mres['source']}",
+            )
     return res
 
 
@@ -80,32 +91,36 @@ def predict_single(req: PredictRequest) -> Dict[str, Any]:
 def scan_start(req: ScanStartRequest) -> Dict[str, Any]:
     if req.chapter_start > req.chapter_end:
         raise HTTPException(status_code=400, detail="起始回号不能大于结束回号")
-    return scan_manager.start(
-        chapter_start=req.chapter_start,
-        chapter_end=req.chapter_end,
-        mask_names=req.mask_names,
-        step_delay_s=req.step_delay_s,
-    )
+    try:
+        return scan_manager.start(
+            chapter_start=req.chapter_start,
+            chapter_end=req.chapter_end,
+            mask_names=req.mask_names,
+            step_delay_s=req.step_delay_s,
+            session_id=req.session_id,
+        )
+    except ServerBusyError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/scan/pause")
-def scan_pause() -> Dict[str, Any]:
-    return scan_manager.pause()
+def scan_pause(session_id: str = Query(default="default", max_length=64)) -> Dict[str, Any]:
+    return scan_manager.pause(session_id=session_id)
 
 
 @app.post("/api/v1/scan/resume")
-def scan_resume() -> Dict[str, Any]:
-    return scan_manager.resume()
+def scan_resume(session_id: str = Query(default="default", max_length=64)) -> Dict[str, Any]:
+    return scan_manager.resume(session_id=session_id)
 
 
 @app.post("/api/v1/scan/stop")
-def scan_stop() -> Dict[str, Any]:
-    return scan_manager.stop()
+def scan_stop(session_id: str = Query(default="default", max_length=64)) -> Dict[str, Any]:
+    return scan_manager.stop(session_id=session_id)
 
 
 @app.get("/api/v1/scan/status")
-def scan_status() -> Dict[str, Any]:
-    return scan_manager.get_status()
+def scan_status(session_id: str = Query(default="default", max_length=64)) -> Dict[str, Any]:
+    return scan_manager.get_status(session_id=session_id)
 
 
 @app.get("/api/v1/logs")
@@ -115,6 +130,9 @@ def get_logs(limit: int = Query(default=40, ge=1, le=200)) -> Dict[str, Any]:
 
 @app.get("/api/v1/metrics")
 def get_metrics() -> Dict[str, Any]:
+    global _METRICS_CACHE
+    if _METRICS_CACHE is not None:
+        return _METRICS_CACHE
     metrics_dir = resolve_path(cfg["paths"]["metrics_dir"])
     fig_dir = resolve_path(cfg["paths"]["figures_dir"])
     summary_path = metrics_dir / "evaluation_summary.json"
@@ -123,12 +141,15 @@ def get_metrics() -> Dict[str, Any]:
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
     dataset_stats = json.loads(dataset_stats_path.read_text(encoding="utf-8")) if dataset_stats_path.exists() else {}
     figures = sorted(p.name for p in fig_dir.glob("*.png")) if fig_dir.exists() else []
-    return {
+    payload = {
         "has_evaluation": bool(summary),
         "summary": summary,
         "dataset_stats": dataset_stats,
         "figures": figures,
     }
+    if summary:
+        _METRICS_CACHE = payload
+    return payload
 
 
 @app.get("/api/v1/figures/{filename}")
@@ -143,7 +164,10 @@ def get_figure(filename: str) -> FileResponse:
 
 @app.get("/api/v1/samples")
 def get_preset_samples() -> Dict[str, Any]:
-    """返回三类演示样例文本（优先读取真实盲测集，未训练前自动提供内置样例）。"""
+    """返回三类演示样例文本（优先读取真实盲测集，结果常驻内存支撑高并发访问）。"""
+    global _SAMPLES_CACHE
+    if _SAMPLES_CACHE is not None:
+        return _SAMPLES_CACHE
     proc_dir = resolve_path(cfg["paths"]["processed_dir"])
     test_file = proc_dir / "test.jsonl"
     ood_file = resolve_path(cfg["paths"]["ood_dir"]) / "gemini_ood_imitations.jsonl"
@@ -189,4 +213,5 @@ def get_preset_samples() -> Dict[str, Any]:
             "text": "且说贾政自那日从外头衙门回来，见府中用度日渐支绌，田庄租息又比往年短少许多，心中甚是焦灼。次日早起便叫来林之孝与赖大细细核对账目，吩咐往后一切无益排场俱行省俭，又命传话给宝玉，务须收心攻读四书举业，切不可再终日流连内帏荒废光阴。众人听命而去，府中上下一时渐显肃静萧索。",
         },
     )
-    return {"samples": samples}
+    _SAMPLES_CACHE = {"samples": samples}
+    return _SAMPLES_CACHE

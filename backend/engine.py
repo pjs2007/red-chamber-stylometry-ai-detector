@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
+import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -12,6 +15,10 @@ import numpy as np
 
 from src.data.clean_utils import CharacterNameMasker, clean_text
 from src.utils import load_config, read_jsonl, resolve_path
+
+
+class ServerBusyError(RuntimeError):
+    """并发排队请求超过阈值时抛出，提示前端稍后重试以防显存溢出。"""
 
 
 MODEL_DISPLAY = {
@@ -48,6 +55,15 @@ class MultiModelEngine:
         self.cached_preds: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self.sample_id_to_clean_text: Dict[str, str] = {}
         self.clean_text_to_sample_id: Dict[str, str] = {}
+
+        # 高并发保护：GPU 串行推理锁 + 排队背压信号量 + 512 条线程安全 LRU 结果缓存
+        self._infer_lock = threading.Lock()
+        self._cache_lock = threading.Lock()
+        self._max_queue = max(4, int(os.environ.get("MAX_CONCURRENT_QUEUE", "48")))
+        self._queue_sem = threading.BoundedSemaphore(value=self._max_queue)
+        self._lru_maxsize = max(32, int(os.environ.get("PREDICT_LRU_MAXSIZE", "512")))
+        self._lru_cache: "OrderedDict[tuple, Dict[str, Any]]" = OrderedDict()
+        self._stats = {"total_calls": 0, "cache_hits": 0, "live_gpu_calls": 0, "rejected_busy": 0}
 
         self._load_cached_predictions()
         self._load_models()
@@ -233,32 +249,112 @@ class MultiModelEngine:
         mask_names: bool = False,
         sample_id: str | None = None,
     ) -> Dict[str, Any]:
-        """对输入文本执行多模型推理：只对实际可用模型重新归一化权重计算综合判定。"""
+        """对输入文本执行多模型推理：线程安全 LRU 缓存 + GPU 并发锁 + 仅对实际可用模型重归一化权重。"""
         t_total = time.perf_counter()
         cleaned = clean_text(text)
+        verified_id = self._resolve_verified_sample_id(cleaned, sample_id)
+        lru_key = (cleaned, bool(mask_names), verified_id)
+
+        # 1. 高并发快速通道：命中 LRU 缓存直接返回（<0.5ms，零 GPU 负载）
+        with self._cache_lock:
+            self._stats["total_calls"] += 1
+            cached_resp = self._lru_cache.get(lru_key)
+            if cached_resp is not None:
+                self._lru_cache.move_to_end(lru_key)
+                self._stats["cache_hits"] += 1
+                hit_copy = copy.deepcopy(cached_resp)
+                hit_copy["cache_hit"] = True
+                hit_copy["total_latency_ms"] = round((time.perf_counter() - t_total) * 1000.0, 2)
+                return hit_copy
+
         mask_count = 0
         infer_text = cleaned
         if mask_names:
             infer_text, mask_count = self.masker.mask(cleaned)
 
-        results: Dict[str, Dict[str, Any]] = {}
-        for key in MODEL_DISPLAY:
-            if key in self.predictors:
-                res = self.predictors[key].predict(infer_text)
-                res["available"] = True
-                res["pred_label"] = self.label_names[int(res["pred"])]
-                res["source"] = "live_model"
-                res["matched_sample_id"] = None
-                res["reason"] = None
-                results[key] = res
-            else:
-                results[key] = self._lookup_cached_or_unavailable(
-                    key,
-                    cleaned_text=cleaned,
-                    sample_id=sample_id,
-                    mask_names=mask_names,
-                )
+        # 2. 排队背压控制：防止 120 人同时点击导致显存 OOM 或线程堆积
+        acquired_queue = self._queue_sem.acquire(blocking=False)
+        if not acquired_queue:
+            with self._cache_lock:
+                self._stats["rejected_busy"] += 1
+            raise ServerBusyError("当前体验人数较多，推理队列已满，请 2 秒后重试。")
 
+        try:
+            results: Dict[str, Dict[str, Any]] = {}
+            need_live_gpu = any(key in self.predictors for key in MODEL_DISPLAY)
+
+            if need_live_gpu:
+                # 严格串行化 GPU 前向计算 + 双重检查锁定（Double-Checked Locking），消除高并发缓存击穿
+                with self._infer_lock:
+                    with self._cache_lock:
+                        cached_again = self._lru_cache.get(lru_key)
+                        if cached_again is not None:
+                            self._lru_cache.move_to_end(lru_key)
+                            self._stats["cache_hits"] += 1
+                            hit_copy = copy.deepcopy(cached_again)
+                            hit_copy["cache_hit"] = True
+                            hit_copy["total_latency_ms"] = round((time.perf_counter() - t_total) * 1000.0, 2)
+                            return hit_copy
+                        self._stats["live_gpu_calls"] += 1
+
+                    for key in MODEL_DISPLAY:
+                        if key in self.predictors:
+                            res = self.predictors[key].predict(infer_text)
+                            res["available"] = True
+                            res["pred_label"] = self.label_names[int(res["pred"])]
+                            res["source"] = "live_model"
+                            res["matched_sample_id"] = None
+                            res["reason"] = None
+                            results[key] = res
+                        else:
+                            results[key] = self._lookup_cached_or_unavailable(
+                                key,
+                                cleaned_text=cleaned,
+                                sample_id=verified_id,
+                                mask_names=mask_names,
+                            )
+
+                    # 在释放 _infer_lock 前提前写入有效结果，使紧随排队的同文本请求立刻命中缓存
+                    payload = self._assemble_and_cache_payload(
+                        results=results,
+                        lru_key=lru_key,
+                        cleaned=cleaned,
+                        infer_text=infer_text,
+                        mask_names=mask_names,
+                        mask_count=mask_count,
+                        t_total=t_total,
+                    )
+                    return payload
+            else:
+                for key in MODEL_DISPLAY:
+                    results[key] = self._lookup_cached_or_unavailable(
+                        key,
+                        cleaned_text=cleaned,
+                        sample_id=verified_id,
+                        mask_names=mask_names,
+                    )
+                return self._assemble_and_cache_payload(
+                    results=results,
+                    lru_key=lru_key,
+                    cleaned=cleaned,
+                    infer_text=infer_text,
+                    mask_names=mask_names,
+                    mask_count=mask_count,
+                    t_total=t_total,
+                )
+        finally:
+            self._queue_sem.release()
+
+    def _assemble_and_cache_payload(
+        self,
+        results: Dict[str, Dict[str, Any]],
+        lru_key: tuple,
+        cleaned: str,
+        infer_text: str,
+        mask_names: bool,
+        mask_count: int,
+        t_total: float,
+    ) -> Dict[str, Any]:
         # 仅对真实可用模型（实时推理或精确命中历史盲测回放）重新归一化权重
         active_keys = [k for k in MODEL_DISPLAY if results[k]["available"] and results[k]["probs"] is not None]
         live_keys = [k for k in active_keys if results[k]["source"] == "live_model"]
@@ -288,9 +384,10 @@ class MultiModelEngine:
             consensus_probs = None
             prediction_mode = "unavailable"
 
-        return {
+        payload = {
             "runtime_mode": self.mode,
             "prediction_mode": prediction_mode,
+            "cache_hit": False,
             "active_models": active_keys,
             "live_models": live_keys,
             "replay_models": replay_keys,
@@ -306,7 +403,21 @@ class MultiModelEngine:
             "models": results,
         }
 
+        with self._cache_lock:
+            self._lru_cache[lru_key] = copy.deepcopy(payload)
+            self._lru_cache.move_to_end(lru_key)
+            while len(self._lru_cache) > self._lru_maxsize:
+                self._lru_cache.popitem(last=False)
+
+        return payload
+
     def health_info(self) -> Dict[str, Any]:
+        with self._cache_lock:
+            total = self._stats["total_calls"]
+            hits = self._stats["cache_hits"]
+            stats_copy = dict(self._stats)
+            stats_copy["lru_cache_entries"] = len(self._lru_cache)
+            stats_copy["cache_hit_rate"] = round(hits / total, 4) if total > 0 else 0.0
         return {
             "status": "ok",
             "runtime_mode": self.mode,
@@ -314,4 +425,9 @@ class MultiModelEngine:
             "unavailable_reasons": self.model_unavailable_reason,
             "base_weights": BASE_ENSEMBLE_WEIGHTS,
             "label_names": self.label_names,
+            "concurrency": {
+                "max_queue": self._max_queue,
+                "lru_maxsize": self._lru_maxsize,
+                **stats_copy,
+            },
         }
